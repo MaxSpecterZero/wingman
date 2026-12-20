@@ -104,7 +104,7 @@ try {
   ok(c1.args.join(' ').includes('--setting-sources project,local'), "user-level settings and hooks are not loaded in workers");
   ok(c1.args.join(' ').includes('--tools Read,Grep,Glob') && c1.args.join(' ').includes('--permission-mode default'), 'read-only job gets read tools only');
   ok(c1.claudecode === null && c1.worker === '1', 'worker env: CLAUDECODE removed, WINGMAN_WORKER set');
-  ok(path.resolve(c1.cwd) === path.resolve(work), 'runs in the job folder');
+  ok(fs.realpathSync(c1.cwd) === fs.realpathSync(work), 'runs in the job folder'); // realpath: macOS /var is a link to /private/var
 
   const r2 = await api('POST', '/api/jobs', { brief: 'Create hello.txt containing the word hi.', model: 'claude:haiku', cwd: work, sandbox: 'workspace-write', kind: 'boilerplate', session: 'cli' });
   const j2 = await waitJob(r2.json.id);

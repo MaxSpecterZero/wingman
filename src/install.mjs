@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ROOT_DIR, DATA_DIR, VERSION, ensureDirs } from './config.mjs';
+import { ROOT_DIR, DATA_DIR, VERSION, ensureDirs, saveConfig } from './config.mjs';
 import { OS, IS_WIN, IS_MAC, which } from './platform.mjs';
 
 const HOME = os.homedir();
@@ -165,6 +165,7 @@ export function install(argv) {
   if (off) {
     try { const pid = Number(fs.readFileSync(path.join(DATA_DIR, 'broker.pid'), 'utf8')); process.kill(pid); fs.unlinkSync(path.join(DATA_DIR, 'broker.pid')); say('broker stopped'); } catch { /* not running */ }
   }
+  if (!off) { try { saveConfig({ nodePath: process.execPath }); say(`node: ${process.execPath} (the desktop app starts the broker with it)`); } catch (e) { say(`node path not saved (${e.message})`); } }
   for (const c of list) { try { CLIENTS[c](off); } catch (e) { say(`${c}: failed (${e.message})`); } }
   if (!argv.includes('--no-app')) appShortcut(off);
   console.log(off

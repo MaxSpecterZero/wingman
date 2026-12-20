@@ -57,22 +57,64 @@ sealed class Paths
             if (doc.RootElement.TryGetProperty("nodePath", out var np) && np.ValueKind == JsonValueKind.String) candidates.Add(np.GetString()!);
         }
         catch { /* no nodePath set */ }
-        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe"));
-        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "nodejs", "node.exe"));
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
-            candidates.Add(Path.Combine(dir.Trim().Trim('"'), "node.exe"));
-        p.Node = candidates.FirstOrDefault(File.Exists) ?? "";
+        // PATH as this process got it, then as saved for the user and the machine (a shortcut can start the app with an old PATH)
+        foreach (var path in new[] { Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User), Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine) })
+            foreach (var dir in (Environment.ExpandEnvironmentVariables(path ?? "")).Split(';', StringSplitOptions.RemoveEmptyEntries))
+                candidates.Add(Path.Combine(dir.Trim().Trim('"'), "node.exe"));
+        candidates.AddRange(CommonNodeLocations());
+        p.Node = candidates.FirstOrDefault(c => { try { return File.Exists(c); } catch { return false; } }) ?? "";
         return p;
+    }
+
+    // Where Node installers and version managers put node.exe on Windows
+    static IEnumerable<string> CommonNodeLocations()
+    {
+        string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+               local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+               home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), progData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        yield return Path.Combine(pf, "nodejs", "node.exe");
+        yield return Path.Combine(pf86, "nodejs", "node.exe");
+        yield return Path.Combine(local, "Programs", "nodejs", "node.exe");
+        if (Environment.GetEnvironmentVariable("NVM_SYMLINK") is { Length: > 0 } nvmLink) yield return Path.Combine(nvmLink, "node.exe");
+        yield return Path.Combine(local, "Volta", "bin", "node.exe");
+        yield return Path.Combine(pf, "Volta", "node.exe");
+        yield return Path.Combine(home, "scoop", "apps", "nodejs", "current", "node.exe");
+        yield return Path.Combine(home, "scoop", "apps", "nodejs-lts", "current", "node.exe");
+        yield return Path.Combine(progData, "chocolatey", "bin", "node.exe");
+        // version folders, newest first: nvm-windows, fnm
+        foreach (var root in new[] { Environment.GetEnvironmentVariable("NVM_HOME") ?? Path.Combine(roaming, "nvm"), Path.Combine(roaming, "fnm", "node-versions"), Path.Combine(local, "fnm_multishells") })
+        {
+            string[] dirs;
+            try { dirs = Directory.Exists(root) ? Directory.GetDirectories(root) : []; } catch { continue; }
+            foreach (var d in dirs.OrderByDescending(x => VersionOf(Path.GetFileName(x))))
+            {
+                yield return Path.Combine(d, "node.exe");
+                yield return Path.Combine(d, "installation", "node.exe");
+            }
+        }
+    }
+
+    static Version VersionOf(string name) => Version.TryParse(name.TrimStart('v', 'V'), out var v) ? v : new Version(0, 0);
+
+    // Remember a node.exe the user picked: it goes into config.json as nodePath, other settings stay
+    public void SaveNodePath(string node)
+    {
+        var file = Path.Combine(Data, "config.json");
+        System.Text.Json.Nodes.JsonObject cfg;
+        try { cfg = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) as System.Text.Json.Nodes.JsonObject ?? new(); } catch { cfg = new(); }
+        cfg["nodePath"] = node;
+        Directory.CreateDirectory(Data);
+        File.WriteAllText(file, cfg.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 }
 
 sealed class MainForm : Form
 {
-    readonly Paths paths = Paths.Find();
+    Paths paths = Paths.Find();
     readonly WebView2 web = new() { Dock = DockStyle.Fill, Visible = false };
     readonly Panel splash = new() { Dock = DockStyle.Fill, BackColor = Bg };
     readonly PictureBox logo = new() { SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(72, 72) };
-    readonly Label status = new() { AutoSize = false, TextAlign = ContentAlignment.TopCenter, ForeColor = Color.FromArgb(150, 160, 178), Height = 44 };
+    readonly Label status = new() { AutoSize = false, TextAlign = ContentAlignment.TopCenter, ForeColor = Color.FromArgb(150, 160, 178), Height = 64 };
     readonly LinkLabel action = new() { AutoSize = true, Visible = false, LinkBehavior = LinkBehavior.HoverUnderline, LinkColor = Color.FromArgb(255, 180, 84), ActiveLinkColor = Color.White };
     readonly System.Windows.Forms.Timer watch = new() { Interval = 15000 };
     static readonly Color Bg = Color.FromArgb(7, 8, 12);
@@ -111,7 +153,7 @@ sealed class MainForm : Form
         logo.Location = new Point(cx - logo.Width / 2, cy - 90);
         status.Width = Math.Min(560, splash.ClientSize.Width - 40);
         status.Location = new Point(cx - status.Width / 2, cy + 2);
-        action.Location = new Point(cx - action.Width / 2, cy + 44);
+        action.Location = new Point(cx - action.Width / 2, cy + 70);
     }
 
     void ShowSplash(string text, string? link = null, Action? onLink = null)
@@ -134,8 +176,14 @@ sealed class MainForm : Form
     async Task StartUp()
     {
         ShowSplash("Starting Wingman…");
+        paths = Paths.Find(); // look again: Node may have been installed or chosen since the last try
         if (!await BrokerUp())
         {
+            if (paths.Node == "")
+            {
+                ShowSplash("Wingman needs Node.js 20 or newer, and it isn't installed in a usual place.\nInstall it from nodejs.org, or show Wingman where your node.exe is.", "Choose node.exe…", ChooseNode);
+                return;
+            }
             var err = StartBroker();
             if (err != null) { ShowSplash(err, "Try again", async () => await StartUp()); return; }
             for (int i = 0; i < 40 && !await BrokerUp(); i++) await Task.Delay(250);
@@ -143,6 +191,15 @@ sealed class MainForm : Form
         }
         await OpenDashboard();
         watch.Start();
+    }
+
+    async void ChooseNode()
+    {
+        using var dlg = new OpenFileDialog { Title = "Choose node.exe", Filter = "node.exe|node.exe|Programs (*.exe)|*.exe", CheckFileExists = true };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        try { paths.SaveNodePath(dlg.FileName); }
+        catch (Exception ex) { ShowSplash("Could not save the Node path: " + ex.Message, "Choose node.exe…", ChooseNode); return; }
+        await StartUp();
     }
 
     async Task<bool> BrokerUp()

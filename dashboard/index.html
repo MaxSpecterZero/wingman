@@ -217,6 +217,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:rgba(30,42,64,.5)}
 .mk{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font:700 10.5px var(--mono);letter-spacing:.03em;background:var(--raise);color:var(--mute);flex:none}
 .mk-codex{color:var(--wing);background:var(--wing-soft)}
 .mk-claude{color:#d9b8ff;background:rgba(217,184,255,.12)}
+.mk-claudeapp{color:#ffc9a8;background:rgba(255,201,168,.12)}
 .mk.sm{width:20px;height:20px;border-radius:5px;font-size:8.5px}
 .fbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
 .fb{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 2px 0 4px;border-radius:8px;background:var(--panel2);border:1px solid var(--rule);font-size:var(--f12);max-width:100%;min-width:0}
@@ -810,17 +811,29 @@ function renderAsk() {
 
 // providers
 const initials = (s) => String(s || '?').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase();
-// the Claude Code CLI runs workers on the user's Claude subscription (or its own API key), like Codex does for ChatGPT
-function claudeCard() {
-  const c = S.claude || {}, ok = c.installed && c.loggedIn !== false;
-  const st = !c.installed ? ['warn', 'missing'] : c.loggedIn === false ? ['warn', 'sign in'] : ['ok', c.loggedIn ? 'ready' : 'found'];
-  const g = CAT.groups.find((x) => x.id === 'claude');
-  const models = (g?.models || []).map((m) => m.id);
-  return `<div class="pcard claude">
-    <header><span class="mark" style="color:#d9b8ff">CC</span><div class="trunc"><b>Claude Code</b><small class="trunc">${esc(!c.installed ? 'Claude Code CLI not installed' : 'Claude Code CLI found' + (c.loggedIn && c.method && c.method !== 'none' ? ', ' + c.method : ''))}</small></div><span style="margin-left:auto" class="chip ${st[0]}">${st[1]}</span></header>
+// Two separate Claude engines: the Claude Code CLI the user installed, and the Claude Code built into the Claude desktop app.
+// Both run workers on the user's own Claude plan and share one sign-in (~/.claude).
+const CLAUDE_ENGINES = [
+  { id: 'claude', key: 'claude', engine: 'cli', mark: 'CC', name: 'Claude Code CLI', missing: 'Claude Code CLI not installed', install: 'Install: npm i -g @anthropic-ai/claude-code (or claude.com/claude-code)' },
+  { id: 'claudeapp', key: 'claudeApp', engine: 'app', mark: 'CA', name: 'Claude app', missing: 'Claude desktop app not found', install: 'Install the Claude desktop app (claude.com/download) for Windows, macOS or Linux' },
+];
+function claudeCards() {
+  return CLAUDE_ENGINES.map((E) => {
+    const c = S[E.key] || {}, ok = c.installed && c.loggedIn !== false;
+    const st = !c.installed ? ['warn', E.engine === 'app' && c.appFound ? 'open its Code tab' : 'missing'] : c.loggedIn === false ? ['warn', 'sign in'] : ['ok', c.loggedIn ? 'ready' : 'found'];
+    const g = CAT.groups.find((x) => x.id === E.id);
+    const models = (g?.models || []).map((m) => m.id);
+    const sub = !c.installed ? (E.engine === 'app' && c.appFound ? 'App found; its Claude Code is not downloaded yet' : E.missing)
+      : (E.engine === 'app' ? `Desktop app${c.version ? ', Claude Code ' + c.version : ''}` : 'Your installed claude command') + (c.loggedIn && c.method && c.method !== 'none' ? ', ' + c.method : '');
+    const foot = !c.installed ? (E.engine === 'app' && c.appFound ? 'Open the Code tab in the Claude app once so it downloads its Claude Code.' : E.install)
+      : ok ? `Pick <code>${E.id}:sonnet</code> or <code>${E.id}:opus</code> on the Routing page.`
+        : `Signed out. One sign-in covers both Claude engines.`;
+    return `<div class="pcard ${E.id}">
+    <header><span class="mark mk-${E.id}">${E.mark}</span><div class="trunc"><b>${E.name}</b><small class="trunc" title="${esc(c.path || '')}">${esc(sub)}</small></div><span style="margin-left:auto" class="chip ${st[0]}">${esc(st[1])}</span></header>
     <div class="models">${models.length ? models.slice(0, 8).map((m) => `<code>${esc(m)}</code>`).join('') : '<code>opus</code><code>sonnet</code><code>haiku</code>'}</div>
-    <footer><span class="dim" style="font-size:12px">${!c.installed ? 'Install: npm i -g @anthropic-ai/claude-code, then claude auth login' : ok ? 'Pick claude:sonnet or claude:opus on the Routing page.' : 'Run <code>claude auth login</code> in a terminal, then pick a Claude model on Routing.'}</span></footer>
+    <footer><span class="dim" style="font-size:12px">${foot}</span>${c.installed && c.loggedIn !== true ? `<button class="btn" data-clogin="${E.engine}">Sign in</button>` : ''}</footer>
   </div>`;
+  }).join('');
 }
 function renderProviders() {
   const ps = S.providers || [];
@@ -829,7 +842,7 @@ function renderProviders() {
     <div class="models">${(p.models || []).slice(0, 8).map((m) => `<code>${esc(m)}</code>`).join('') || '<span class="dim" style="font-size:12px">No models listed: use Fetch models.</span>'}</div>
     ${p.lastTest ? `<div style="font-size:12px" class="${p.lastTest.ok ? 'mute' : ''}">${p.lastTest.ok ? `Tested ${ago(p.lastTest.at)}, ${p.lastTest.ms} ms` : `<span style="color:var(--bad)">${esc(p.lastTest.error || 'Test failed')}</span>`}</div>` : ''}
     <footer>${p.id === 'codex' ? (S.codex ? '<span class="dim" style="font-size:12px">Uses your ChatGPT login (codex login).</span>' : '<span class="dim" style="font-size:12px">Install: npm i -g @openai/codex, then codex login</span>') : `<button class="btn" data-ptest="${esc(p.id)}">Test</button><button class="btn" data-pmodels="${esc(p.id)}">Fetch models</button><button class="btn ghost" data-pedit="${esc(p.id)}">Edit</button><button class="btn ghost danger" data-pdel="${esc(p.id)}">Remove</button>`}</footer>
-  </div>`).join('') + claudeCard();
+  </div>`).join('') + claudeCards();
   const have = new Set(ps.map((p) => p.id));
   $('#presets').innerHTML = Object.entries(PRESETS).map(([id, p]) => `<button type="button" data-preset="${esc(id)}" aria-pressed="false" ${have.has(id) ? 'title="Already added: edit it"' : ''}>${esc(p.label || id)}${have.has(id) ? ' ✓' : ''}</button>`).join('');
 }
@@ -877,10 +890,10 @@ function refIssue(ref) {
   return g.state === 'ready' ? null : g.why || (PSTATE[g.state] || [])[1] || g.state;
 }
 const PSTATE = { ready: ['ok', 'Ready'], signin: ['warn', 'Sign in'], nokey: ['warn', 'Needs key'], off: ['', 'Off'], missing: ['warn', 'Not installed'], add: ['', 'Connect'] };
-const markOf = (id, label) => ({ codex: 'CX', claude: 'CC' })[id] || initials(label || CAT.groups.find((g) => g.id === id)?.label || id);
+const markOf = (id, label) => ({ codex: 'CX', claude: 'CC', claudeapp: 'CA' })[id] || initials(label || CAT.groups.find((g) => g.id === id)?.label || id);
 function refParts(ref) { const s = String(ref || ''); const i = s.indexOf(':'); return i > 0 && !/^gpt-[\w.-]+$/.test(s) ? { pid: s.slice(0, i), model: s.slice(i + 1) } : { pid: 'codex', model: s }; }
 const upFor = (role, index) => (CAT.discovery?.upgrades || []).filter((u) => u.role === role && (index == null || u.index === index));
-const SRC_NAME = { codex: 'Codex', claude: 'Claude Code' };
+const SRC_NAME = { codex: 'Codex', claude: 'Claude (CLI and app)' };
 function renderModelNews() {
   const el = $('#modelNews'); if (!el) return;
   const d = CAT.discovery;
@@ -981,7 +994,7 @@ function renderPicker() {
     if (q && !ms.length && !hitGroup) continue;
     const st = PSTATE[g.state] || ['', g.state];
     html += `<div class="mpg ${esc(g.state)}"><div class="mph"><span class="mk mk-${esc(g.id)}">${esc(markOf(g.id, g.label))}</span><span class="mt"><b>${esc(g.label)}</b><small>${esc(g.sub || '')}</small></span><span class="chip ${st[0]}">${st[1]}</span></div>`;
-    if (g.state !== 'ready' && g.why) html += `<p class="why">${esc(g.why)}${g.kind !== 'engine' && g.state !== 'off' ? ` · <button type="button" class="lnk" data-mpconnect="${esc(g.id)}">${g.kind === 'preset' ? 'Connect' : 'Add key'}</button>` : ''}</p>`;
+    if (g.state !== 'ready' && g.why) html += `<p class="why">${esc(g.why)}${g.state === 'signin' && g.engine ? ` · <button type="button" class="lnk" data-clogin="${esc(g.engine)}">Sign in</button>` : ''}${g.kind !== 'engine' && g.state !== 'off' ? ` · <button type="button" class="lnk" data-mpconnect="${esc(g.id)}">${g.kind === 'preset' ? 'Connect' : 'Add key'}</button>` : ''}</p>`;
     for (const m of ms) html += opt({ ref: m.ref, g }, `<span class="mono">${esc(m.id)}</span>${m.isNew ? '<span class="newb">New</span>' : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${m.ref === PK.current ? '<span class="cur">current</span>' : ''}`);
     if (!q && g.more?.length > live.length) html += `<p class="why">${g.more.length - live.length} more in its live list. Type to search them.</p>`;
     if (!ms.length) html += `<p class="why">No models listed yet · <button type="button" class="lnk" data-mpconnect="${esc(g.id)}">${g.kind === 'preset' ? 'Connect' : 'Fetch models'}</button></p>`;
@@ -1193,6 +1206,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.cancel) { try { await api('POST', `/api/jobs/${t.dataset.cancel}/cancel`, {}); toast('Cancelled'); } catch (err) { toast(err.message, true); } return; }
   if (t.dataset.openThread) { try { await api('POST', `/api/jobs/${t.dataset.openThread}/open`, {}); } catch (err) { toast(err.message, true); } return; }
   if (t.dataset.squadCancel) { try { await api('POST', `/api/squads/${t.dataset.squadCancel}/cancel`, {}); toast('Squad cancelled'); } catch (err) { toast(err.message, true); } return; }
+  if (t.dataset.clogin) { try { const r = await api('POST', '/api/claude/login', { engine: t.dataset.clogin }); toast(r.ok ? `Finish signing in in ${r.how}, then come back here` : `Run this in a terminal: ${r.command}`, !r.ok); } catch (err) { toast(err.message, true); } setTimeout(() => loadCatalog(true), 40e3); return; }
   if (t.dataset.preset) return fillProvForm(t.dataset.preset);
   if (t.dataset.pedit) return fillProvForm(t.dataset.pedit);
   if (t.dataset.ptest) { t.disabled = true; t.textContent = 'Testing…'; try { const r = await api('POST', `/api/providers/${t.dataset.ptest}/test`, {}); toast(r.ok ? `${t.dataset.ptest} works: ${r.chat?.model} answered in ${r.ms} ms` : r.error, !r.ok); } catch (err) { toast(err.message, true); } loadProviders(); return; }

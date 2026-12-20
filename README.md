@@ -81,10 +81,27 @@ Or use the **Providers** page in the app: pick a preset, paste a key, *Fetch mod
 | Preset | Endpoint |
 |---|---|
 | `codex` | your ChatGPT plan through the [Codex CLI](https://github.com/openai/codex) (`codex login`) |
-| `claude` | your Claude plan through [Claude Code](https://github.com/anthropics/claude-code) (`claude auth login`): `claude:opus`, `claude:sonnet`, `claude:haiku` always run the newest of each |
+| `claude` | your Claude plan through the [Claude Code](https://github.com/anthropics/claude-code) CLI you installed (`claude auth login`): `claude:opus`, `claude:sonnet`, `claude:haiku` always run the newest of each |
+| `claudeapp` | your Claude plan through the Claude Code built into the **Claude desktop app** (Windows, macOS, Linux): `claudeapp:opus`, `claudeapp:sonnet`, `claudeapp:haiku`. The app keeps that copy up to date itself |
 | `openai`, `deepseek`, `openrouter`, `anthropic`, `gemini`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `moonshot`, `qwen`, `cerebras`, `nvidia`, `zai`, `vercel` | their OpenAI-compatible APIs and gateways |
 | `ollama`, `lmstudio`, `vllm`, `litellm` | local or self-hosted servers |
 | `custom` | any `…/v1` URL that speaks `chat/completions` |
+
+### Claude: CLI and desktop app, kept apart
+
+Wingman treats the two ways you may have Claude Code as two separate engines, each with its own status, version, sign-in and group in the model picker:
+
+- **Claude Code CLI** (`claude:`): the `claude` command you installed yourself.
+- **Claude app** (`claudeapp:`): the Claude Code that the Claude desktop app downloads and updates by itself. Wingman finds it in the app's data folder: `%APPDATA%\Claude` or the Microsoft Store package on Windows, `~/Library/Application Support/Claude` on macOS, `~/.config/Claude` on Linux. Nothing else needs installing. If the app is there but its copy isn't downloaded yet, open the app's Code tab once.
+
+The app signs in only its own chats, so its copy needs one sign-in of its own. Both engines share your `~/.claude` folder, so one sign-in covers both. Use the **Sign in** button on the Providers page or in the picker, or run:
+
+```bash
+wingman claude                 # both engines: found, version, signed in
+wingman claude login --app     # opens a terminal to sign in (drop --app for the CLI)
+```
+
+Both engines share the Claude lane (`maxParallelClaude`) and the same safety rails. `WINGMAN_CLAUDE` and `WINGMAN_CLAUDE_APP` point at a specific program if you need to.
 
 A key can be saved (kept in `secrets.json` in the data folder, readable only by you) or read from an environment variable (`--key-env`). Models are written as `<provider>:<model>`, for example `deepseek:deepseek-chat` or `ollama:qwen3-coder`.
 
@@ -252,7 +269,7 @@ npm test                       # offline suite, no model is called
 node test/run-all.mjs --live   # also the tests that call real Codex models
 ```
 
-The code is plain ES modules with no build step: `src/broker.mjs` (job server), `src/agent.mjs` (tool loop for API workers), `src/providers.mjs`, `src/codex.mjs`, `src/claude.mjs` (Claude Code worker), `src/discover.mjs` (newest-model discovery), `src/inspector.mjs`, `src/recipes.mjs`, `src/mcp.mjs`, `bin/wingman.mjs` (CLI), `dashboard/index.html` (the whole app UI). The Windows window is in `app/source` (C#, .NET 10); `scripts/make-icons.mjs` renders every icon from `dashboard/icon.svg`.
+The code is plain ES modules with no build step: `src/broker.mjs` (job server), `src/agent.mjs` (tool loop for API workers), `src/providers.mjs`, `src/codex.mjs`, `src/claude.mjs` (Claude Code worker: CLI and desktop-app engines), `src/discover.mjs` (newest-model discovery), `src/inspector.mjs`, `src/recipes.mjs`, `src/mcp.mjs`, `bin/wingman.mjs` (CLI), `dashboard/index.html` (the whole app UI). The Windows window is in `app/source` (C#, .NET 10); `scripts/make-icons.mjs` renders every icon from `dashboard/icon.svg`.
 
 Ideas borrowed, with thanks, from the patterns of open projects in this space: architect and editor models working as a pair, gateways that put many providers behind one API, multi-model consensus tools for MCP, and agent CLIs with git workflows. No code was copied.
 

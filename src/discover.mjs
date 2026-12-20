@@ -72,7 +72,7 @@ export function discover() {
     } catch (e) { sources.claude = { ok: false, count: CLAUDE_MODELS.length, at: now, error: String(e.message || e).slice(0, 200) }; }
 
     for (const p of listProviders()) {
-      if (p.id === 'codex' || p.id === 'claude' || p.enabled === false || !p.hasKey) continue;
+      if (p.id === 'codex' || p.id === 'claude' || p.id === 'claudeapp' || p.enabled === false || !p.hasKey) continue;
       try {
         const list = (await listModels(p.id, { full: true })).slice(0, MAX_PER_PROVIDER);
         for (const m of list) add(`${p.id}:${m.id}`, { name: m.name && m.name !== m.id ? m.name : null });

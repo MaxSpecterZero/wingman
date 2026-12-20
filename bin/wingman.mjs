@@ -94,6 +94,8 @@ ${amber('Models')}
   models check                     ask Codex, Claude and each connected API for their newest models now
   models upgrade [--all]           move roles to newer versions found (asks first; --all skips asking)
   models auto on|off               switch to newer versions by itself when they appear
+  claude                           the two Claude engines: Claude Code CLI and the Claude app
+  claude login [--app]             open a terminal to sign in (one sign-in covers both)
   effort                           how hard each role thinks (auto = as in your own Codex)
   effort <lead|mid|light> <level>  auto, low, medium, high, xhigh, max
   route                            show who does what (lead / mid / light + fallbacks + kind → role)
@@ -185,8 +187,16 @@ async function main() {
       which('gh') ? ok(true, 'gh (GitHub CLI)') : warn('gh not found', 'optional: PRs, issues, CI recipes (https://cli.github.com)');
       let codex = null; try { const { findCodex } = await import('../src/codex.mjs'); codex = findCodex(); } catch { /* none */ }
       codex ? ok(true, `Codex CLI ${dim(codex)}`) : warn('Codex CLI not found', 'optional: npm i -g @openai/codex, then codex login (ChatGPT plan)');
-      let claudeCli = null; try { const { findClaude } = await import('../src/claude.mjs'); claudeCli = findClaude(); } catch { /* none */ }
-      claudeCli ? ok(true, `Claude Code CLI ${dim(claudeCli)}`) : warn('Claude Code CLI not found', 'optional: lets claude:opus / claude:sonnet / claude:haiku work on your Claude login');
+      {
+        const cl = await import('../src/claude.mjs');
+        await Promise.race([cl.refreshAllClaudeAuth(), new Promise((r) => setTimeout(r, 15e3).unref())]);
+        const sign = (st, eng) => (st.loggedIn === false ? warn(`  signed out`, `wingman claude login${eng === 'app' ? ' --app' : ''}  (one sign-in covers both Claude engines)`) : null);
+        const c = cl.claudeState('cli');
+        if (c.installed) { ok(true, `Claude Code CLI ${dim(c.path)}`); sign(c, 'cli'); } else warn('Claude Code CLI not found', 'optional: lets claude:opus / claude:sonnet / claude:haiku work on your Claude login');
+        const a = cl.claudeState('app');
+        if (a.installed) { ok(true, `Claude app (its Claude Code ${a.version || '?'}) ${dim(a.path)}`); sign(a, 'app'); }
+        else warn(a.appFound ? 'Claude app found, but its Claude Code is not downloaded yet' : 'Claude desktop app not found', a.appFound ? 'open the Code tab in the Claude app once' : 'optional: lets claudeapp:opus / claudeapp:sonnet run on the app\'s always-newest Claude Code');
+      }
       try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.accessSync(DATA_DIR, fs.constants.W_OK); ok(true, `data folder ${DATA_DIR}`); } catch { ok(false, `data folder ${DATA_DIR}`, 'set WINGMAN_DATA to a writable folder'); }
       const h = await health();
       ok(true, h ? `broker running on ${BASE} (pid ${h.pid}, v${h.version})` : `broker not running (port ${loadConfig().port}; starts on first use)`);
@@ -230,6 +240,28 @@ async function main() {
       if (sub === 'models') { const r = await api('GET', `/api/providers/${o._[1]}/models`, null, { timeoutMs: 30e3 }); if (J) return out(r.models, true); console.log(r.models.join('\n')); return; }
       if (sub === 'rm' || sub === 'remove') { await api('POST', `/api/providers/${o._[1]}/delete`, {}); console.log(dim(`removed ${o._[1]} (its saved key too)`)); return; }
       die(`unknown: providers ${sub}`);
+    }
+    case 'claude': {
+      // the two Claude engines, separately: the CLI you installed, and the Claude Code built into the Claude desktop app
+      const cl = await import('../src/claude.mjs');
+      if (o._[0] === 'login') {
+        const eng = o.app ? 'app' : 'cli';
+        const r = cl.openClaudeLogin(eng);
+        if (r.ok) console.log(`Opened ${r.how}: finish signing in there. One sign-in covers both Claude engines.`);
+        else console.log(`Run this in a terminal to sign in:\n  ${r.command}`);
+        return;
+      }
+      await Promise.race([cl.refreshAllClaudeAuth(), new Promise((r) => setTimeout(r, 20e3).unref())]);
+      const rows = ['cli', 'app'].map((e) => ({ engine: e, ref: cl.CLAUDE_SOURCES[e].provider + ':', label: cl.CLAUDE_SOURCES[e].label, ...cl.claudeState(e) }));
+      if (J) return out(rows, true);
+      for (const r of rows) {
+        const st = !r.installed ? (r.appFound ? 'app found, Claude Code not downloaded yet (open its Code tab)' : 'not found') : r.loggedIn === false ? 'signed out' : r.loggedIn ? 'ready' + (r.method && r.method !== 'none' ? ` (${r.method})` : '') : 'found';
+        console.log(`${bold(r.label.padEnd(16))} ${st}${r.version ? dim('  Claude Code ' + r.version) : ''}`);
+        if (r.path) console.log(dim(`  ${r.path}`));
+        console.log(dim(`  models: ${r.ref}opus  ${r.ref}sonnet  ${r.ref}haiku`));
+      }
+      if (rows.some((r) => r.installed && r.loggedIn === false)) console.log(dim('\nSign in once with: wingman claude login   (or --app to use the app\'s copy)'));
+      return;
     }
     case 'effort': {
       const [role, lvl] = o._;
@@ -383,7 +415,7 @@ async function main() {
       return;
     }
     case 'completion': {
-      const cmds = 'start stop status app open doctor logs providers models effort route config run squad ask jobs job wait cancel approve reject revise canary review commit pr changelog tests audit ci explain docs git install completion version help';
+      const cmds = 'start stop status app open doctor logs providers models claude effort route config run squad ask jobs job wait cancel approve reject revise canary review commit pr changelog tests audit ci explain docs git install completion version help';
       const sh = o._[0] || 'bash';
       if (sh === 'bash') console.log(`complete -W "${cmds}" wingman`);
       else if (sh === 'zsh') console.log(`#compdef wingman\n_arguments '1:command:(${cmds})'\ncompdef _wingman wingman 2>/dev/null`);

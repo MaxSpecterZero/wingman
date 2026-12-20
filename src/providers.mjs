@@ -70,7 +70,7 @@ export function saveProvider(body) {
   const id = String(body.id || body.preset || '').toLowerCase();
   if (!ID_RE.test(id)) throw new Error('provider id: 2–32 chars, a–z 0–9 _ -');
   if (id === 'codex' && body.apiKey) throw new Error('Codex uses your ChatGPT login (codex login), not an API key');
-  if (id === 'claude') throw new Error('"claude" is the built-in Claude Code worker (your Claude login). For Claude by API key, use the Anthropic preset.');
+  if (id === 'claude' || id === 'claudeapp') throw new Error(`"${id}" is a built-in Claude engine (your Claude login). For Claude by API key, use the Anthropic preset.`);
   const all = readJson(PROV_F(), {});
   const cur = all[id] || {};
   const preset = body.preset || cur.preset || (PRESETS[id] ? id : 'custom');

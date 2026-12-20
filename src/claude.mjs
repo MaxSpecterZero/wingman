@@ -18,14 +18,71 @@ export const CLAUDE_MODELS = [
   { id: 'claude-haiku-5-5', note: 'Haiku 5.5, pinned' },
 ];
 
-export function findClaude() {
+// Two separate Claude engines:
+//   cli  'claude:'     the Claude Code CLI you installed yourself (claude.com/claude-code)
+//   app  'claudeapp:'  the Claude Code built into the Claude desktop app (Windows, macOS, Linux). The app keeps it in
+//                      <app data>/claude-code/<version>/<build>/ and updates it itself, so it is always the newest.
+// Both read the same ~/.claude folder, so one sign-in (claude auth login) covers both.
+export const CLAUDE_SOURCES = {
+  cli: { provider: 'claude', label: 'Claude Code CLI', short: 'Claude Code' },
+  app: { provider: 'claudeapp', label: 'Claude app', short: 'Claude app' },
+};
+export const sourceOf = (provider) => (provider === 'claudeapp' ? 'app' : 'cli');
+export const isClaudeProvider = (provider) => provider === 'claude' || provider === 'claudeapp';
+const BIN = IS_WIN ? 'claude.exe' : 'claude';
+
+function findCli() {
   if (process.env.WINGMAN_CLAUDE && fs.existsSync(process.env.WINGMAN_CLAUDE)) return process.env.WINGMAN_CLAUDE;
   const h = os.homedir();
-  const cands = [which('claude'), path.join(h, '.local', 'bin', IS_WIN ? 'claude.exe' : 'claude'), path.join(h, '.claude', 'local', IS_WIN ? 'claude.exe' : 'claude')];
+  const cands = [which('claude'), path.join(h, '.local', 'bin', BIN), path.join(h, '.claude', 'local', BIN)];
   if (IS_WIN && process.env.APPDATA) cands.push(path.join(process.env.APPDATA, 'npm', 'claude.cmd'));
   if (IS_MAC) cands.push('/opt/homebrew/bin/claude', '/usr/local/bin/claude');
   if (!IS_WIN) cands.push(path.join(h, '.npm-global', 'bin', 'claude'), '/usr/local/bin/claude');
-  const p = cands.find((c) => c && fs.existsSync(c));
+  // never mistake the desktop app's own copy (reached through PATH on some setups) for the CLI
+  return cands.find((c) => c && fs.existsSync(c) && !isAppCopy(c)) || null;
+}
+const isAppCopy = (p) => /[\\/]claude-code[\\/]\d[\w.-]*[\\/][0-9a-f]{6,}[\\/]claude(\.exe)?$/i.test(p);
+const kids = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(d, e.name)); } catch { return []; } };
+/** Where the Claude desktop app keeps its data on this OS (every place an install type can use). */
+export function claudeAppDataDirs() {
+  const h = os.homedir(), out = [];
+  if (process.env.WINGMAN_CLAUDE_APP_DATA) out.push(process.env.WINGMAN_CLAUDE_APP_DATA);
+  if (IS_WIN) {
+    const la = process.env.LOCALAPPDATA || path.join(h, 'AppData', 'Local'), ra = process.env.APPDATA || path.join(h, 'AppData', 'Roaming');
+    out.push(...kids(path.join(la, 'Claude-Data')).filter((d) => /claude_/i.test(path.basename(d))), path.join(ra, 'Claude'));
+    for (const pkg of kids(path.join(la, 'Packages')).filter((d) => /^Claude_/i.test(path.basename(d)))) {
+      out.push(path.join(pkg, 'LocalCache', 'Roaming', 'Claude'), ...kids(path.join(pkg, 'LocalCache', 'Local', 'Claude-Data')));
+    }
+  } else if (IS_MAC) out.push(path.join(h, 'Library', 'Application Support', 'Claude'));
+  else out.push(path.join(process.env.XDG_CONFIG_HOME || path.join(h, '.config'), 'Claude'), path.join(h, '.config', 'claude'));
+  return out.filter((d) => fs.existsSync(d));
+}
+const verKey = (v) => String(v).split(/[.-]/).map((x) => x.padStart(6, '0')).join('.');
+/** { exe, version, dataDir } of the newest Claude Code the desktop app has downloaded, or null. */
+export function findClaudeApp() {
+  if (process.env.WINGMAN_CLAUDE_APP && fs.existsSync(process.env.WINGMAN_CLAUDE_APP)) return { exe: process.env.WINGMAN_CLAUDE_APP, version: null, dataDir: null };
+  let best = null;
+  for (const dataDir of claudeAppDataDirs()) {
+    for (const vdir of kids(path.join(dataDir, 'claude-code')).filter((d) => /^\d+\.\d+/.test(path.basename(d)))) {
+      for (const bdir of kids(vdir)) {
+        const exe = path.join(bdir, BIN);
+        if (!fs.existsSync(exe)) continue;
+        const version = path.basename(vdir), key = verKey(version) + ':' + fs.statSync(exe).mtimeMs;
+        if (!best || key > best.key) best = { exe, version, dataDir, key };
+      }
+    }
+  }
+  return best && { exe: best.exe, version: best.version, dataDir: best.dataDir };
+}
+export const claudeAppInstalled = () => claudeAppDataDirs().length > 0 || !!findClaudeApp();
+
+export function findClaude(source = 'cli') {
+  if (source === 'app') {
+    const a = findClaudeApp();
+    if (!a) throw new Error(claudeAppInstalled() ? 'The Claude app has not downloaded its Claude Code yet: open the Code tab in the Claude app once.' : 'Claude desktop app not found. Install it from claude.com/download.');
+    return a.exe;
+  }
+  const p = findCli();
   if (!p) throw new Error('Claude Code CLI not found. Install it from claude.com/claude-code, run `claude` once to sign in, or set WINGMAN_CLAUDE.');
   return p;
 }
@@ -38,39 +95,66 @@ function launch(exe, args) {
   }
   return [exe, args];
 }
-export function hasClaude() { try { findClaude(); return true; } catch { return false; } }
+export function hasClaude(source = 'cli') { try { findClaude(source); return true; } catch { return false; } }
 
-// Sign-in state, from `claude auth status` (JSON). Checked in the background so callers never wait on it.
-let auth = { checked: 0, loggedIn: null, method: null, busy: null };
+// Sign-in state per engine, from `claude auth status` (JSON). Checked in the background so callers never wait on it.
+const auths = { cli: { checked: 0, loggedIn: null, method: null, busy: null }, app: { checked: 0, loggedIn: null, method: null, busy: null } };
 /** Re-reads the sign-in state. Returns a promise that settles when the check is done (never rejects). */
-export function refreshClaudeAuth() {
+export function refreshClaudeAuth(source = 'cli') {
+  const auth = auths[source];
   if (auth.busy) return auth.busy;
-  if (!hasClaude()) return Promise.resolve();
-  const [file, a] = launch(findClaude(), ['auth', 'status']);
+  if (!hasClaude(source)) return Promise.resolve();
+  const [file, a] = launch(findClaude(source), ['auth', 'status']);
   auth.busy = new Promise((resolve) => {
-    execFile(file, a, { windowsHide: true, timeout: 20e3, env: workerEnv() }, (err, out) => {
+    const done = (err, out) => {
       auth.busy = null; auth.checked = Date.now();
       try { const j = JSON.parse(String(out).slice(String(out).indexOf('{'))); auth.loggedIn = !!j.loggedIn; auth.method = j.authMethod || null; }
       catch { if (err) auth.loggedIn = null; }
       resolve();
-    });
+    };
+    // a damaged or half-downloaded program throws right away: report "unknown", never crash the broker
+    try { execFile(file, a, { windowsHide: true, timeout: 20e3, env: workerEnv() }, done); } catch (e) { done(e, ''); }
   });
   return auth.busy;
 }
+export const refreshAllClaudeAuth = () => Promise.all(Object.keys(auths).map(refreshClaudeAuth));
 /** ms since the last finished sign-in check (Infinity if never). */
-export const claudeAuthAge = () => (auth.checked ? Date.now() - auth.checked : Infinity);
-/** { installed, loggedIn: true|false|null (unknown yet), method } */
-export function claudeState() {
-  const installed = hasClaude();
-  if (installed && Date.now() - auth.checked > 5 * 60e3) refreshClaudeAuth();
-  return { installed, loggedIn: installed ? auth.loggedIn : false, method: auth.method };
+export const claudeAuthAge = (source = 'cli') => (auths[source].checked ? Date.now() - auths[source].checked : Infinity);
+/** { installed, loggedIn: true|false|null (unknown yet), method, path, version, appFound } */
+export function claudeState(source = 'cli') {
+  const auth = auths[source];
+  let exe = null, version = null;
+  if (source === 'app') { const a = findClaudeApp(); exe = a?.exe || null; version = a?.version || null; } else exe = findCli();
+  const installed = !!exe;
+  if (installed && Date.now() - auth.checked > 5 * 60e3) refreshClaudeAuth(source);
+  return { installed, loggedIn: installed ? auth.loggedIn : false, method: auth.method, path: exe, version, ...(source === 'app' ? { appFound: claudeAppInstalled() } : {}) };
 }
-/** Why a claude: ref can't run now, or null when it can. */
-export function claudeNotReady() {
-  const s = claudeState();
+/** Why a claude: / claudeapp: ref can't run now, or null when it can. */
+export function claudeNotReady(source = 'cli') {
+  const s = claudeState(source);
+  if (source === 'app') {
+    if (!s.installed) return s.appFound ? 'the Claude app has not downloaded Claude Code yet (open its Code tab once)' : 'Claude desktop app not found';
+    if (s.loggedIn === false) return 'Claude app engine is not signed in (wingman claude login --app)';
+    return null;
+  }
   if (!s.installed) return 'Claude Code CLI not found';
   if (s.loggedIn === false) return 'Claude Code is not signed in (run: claude auth login)';
   return null;
+}
+/** Opens a terminal window that runs `claude auth login` with the chosen engine. Returns { ok, command, how }. */
+export function openClaudeLogin(source = 'cli') {
+  const exe = findClaude(source);
+  const command = `"${exe}" auth login`;
+  const done = (how) => { setTimeout(() => refreshClaudeAuth(source), 30e3); return { ok: true, command, how }; };
+  const detached = { detached: true, stdio: 'ignore' };
+  try {
+    if (IS_WIN) { spawn('cmd.exe', ['/c', 'start', 'Claude sign-in', 'cmd', '/k', exe, 'auth', 'login'], { ...detached, windowsHide: false }).unref(); return done('a new terminal window'); }
+    if (IS_MAC) { spawn('osascript', ['-e', `tell application "Terminal" to do script "'${exe.replace(/'/g, "'\\''")}' auth login"`, '-e', 'tell application "Terminal" to activate'], detached).unref(); return done('Terminal'); }
+    for (const [t, pre] of [['x-terminal-emulator', ['-e']], ['gnome-terminal', ['--']], ['konsole', ['-e']], ['xfce4-terminal', ['-x']], ['xterm', ['-e']]]) {
+      if (which(t)) { spawn(t, [...pre, exe, 'auth', 'login'], detached).unref(); return done(t); }
+    }
+  } catch { /* fall through */ }
+  return { ok: false, command, how: null };
 }
 
 // Worker runs must not inherit the parent Claude Code session's markers (a broker started from inside a Claude chat).
@@ -92,12 +176,13 @@ function toolLine(name, i = {}) {
   return `${name} ${short(JSON.stringify(i), 160)}`;
 }
 
-/** Same contract as runCodex(): opts { prompt, model, sandbox, cwd, addDirs, schemaFile, resumeThread, outFile, timeoutMs, onStart, onEvent, persist } */
+/** Same contract as runCodex(): opts { source: 'cli'|'app', prompt, model, sandbox, cwd, addDirs, schemaFile, resumeThread, outFile, timeoutMs, onStart, onEvent, persist } */
 export function runClaude(opts) {
   const started = Date.now();
   const write = opts.sandbox === 'workspace-write';
-  const res = { exitCode: null, threadId: opts.resumeThread || null, final: '', usage: null, items: [], errors: [], stderr: '', timedOut: false, cancelled: false, ms: 0, pid: null, bridge: 'claude' };
-  let exe; try { exe = findClaude(); } catch (e) { res.errors.push(e.message); res.exitCode = -1; return Promise.resolve(res); }
+  const source = opts.source === 'app' ? 'app' : 'cli', bridge = CLAUDE_SOURCES[source].provider;
+  const res = { exitCode: null, threadId: opts.resumeThread || null, final: '', usage: null, items: [], errors: [], stderr: '', timedOut: false, cancelled: false, ms: 0, pid: null, bridge };
+  let exe; try { exe = findClaude(source); } catch (e) { res.errors.push(e.message); res.exitCode = -1; return Promise.resolve(res); }
   const tools = write ? WRITE_TOOLS : READ_TOOLS;
   // Your own Claude setup loads as usual (CLAUDE.md, skills, plugins, settings). --strict-mcp-config with no config:
   // your MCP connectors (mail, accounts, publishing…) stay out, because workers never act outside the job folder.
@@ -112,10 +197,12 @@ export function runClaude(opts) {
   if (opts.persist === false) args.push('--no-session-persistence');
 
   const [file, argv] = launch(exe, args);
-  const child = spawn(file, argv, { cwd: opts.cwd, env: workerEnv(), ...treeOpts(), stdio: ['pipe', 'pipe', 'pipe'] });
+  let child;
+  try { child = spawn(file, argv, { cwd: opts.cwd, env: workerEnv(), ...treeOpts(), stdio: ['pipe', 'pipe', 'pipe'] }); }
+  catch (e) { res.errors.push(`could not start ${exe}: ${e.code || e.message}`); res.exitCode = -1; return Promise.resolve(res); }
   res.pid = child.pid;
   const emit = (evt) => { if (opts.onEvent) try { opts.onEvent(evt); } catch { /* ignore */ } };
-  opts.onStart?.({ pid: child.pid, bridge: 'claude', cancel: () => { res.cancelled = true; killTree(child.pid); } });
+  opts.onStart?.({ pid: child.pid, bridge, cancel: () => { res.cancelled = true; killTree(child.pid); } });
   child.stdin.on('error', () => {});
   child.stdin.end(opts.prompt);
 
@@ -155,7 +242,7 @@ export function runClaude(opts) {
       const text = typeof j.structured_output === 'object' && j.structured_output ? JSON.stringify(j.structured_output) : String(j.result || '').trim();
       if (j.is_error || j.subtype !== 'success' || /^(Failed to authenticate|Invalid API key|Not logged in)/i.test(text)) {
         res.errors.push(short(text || j.subtype || 'Claude Code reported an error', 600));
-        if (/authenticate|logged in|API key/i.test(text)) { auth.loggedIn = false; auth.checked = Date.now(); }
+        if (/authenticate|logged in|API key/i.test(text)) { auths[source].loggedIn = false; auths[source].checked = Date.now(); }
       } else {
         res.final = text;
         const item = { type: 'agent_message', text }; res.items.push(item); emit({ type: 'item.completed', item });

@@ -10,7 +10,7 @@ import { DATA_DIR, ROOT_DIR, VERSION, loadConfig, saveConfig, today, dayOf, newI
 import { chatState, isOn, setChat, recentChats } from './chats.mjs';
 import { runCodex, describeEvent, hasCodex, bridgeInfo, openThreadInApp, isAppOpen, openApp } from './codex.mjs';
 import { runAgent, ask } from './agent.mjs';
-import { runClaude, claudeState, claudeNotReady, refreshClaudeAuth, claudeAuthAge, CLAUDE_MODELS } from './claude.mjs';
+import { runClaude, claudeState, claudeNotReady, refreshAllClaudeAuth, claudeAuthAge, CLAUDE_MODELS, CLAUDE_SOURCES, sourceOf, isClaudeProvider, openClaudeLogin } from './claude.mjs';
 import { PRESETS, listProviders, saveProvider, removeProvider, testProvider, listModels, refReady } from './providers.mjs';
 import { RECIPES, recipeList, recipeJob, gitPanel, GIT_PANEL } from './recipes.mjs';
 import { snapshot, diffSnap } from './snapshot.mjs';
@@ -50,15 +50,16 @@ function mustBeOn(sess) {
 }
 const queue = [];
 const lanes = { codex: 0, claude: 0, api: 0 };   // running workers per lane
-const ENGINES = new Set(['codex', 'claude']);        // built-in CLI workers; anything else is an API provider
-const laneOf = (ref) => { const p = parseRef(ref).provider; return ENGINES.has(p) ? p : 'api'; };
+const ENGINES = new Set(['codex', 'claude', 'claudeapp']);  // built-in workers (Codex, Claude Code CLI, the Claude app's Claude Code); anything else is an API provider
+// both Claude engines share the Claude lane (one Claude plan, one parallel limit)
+const laneOf = (ref) => { const p = parseRef(ref).provider; return isClaudeProvider(p) ? 'claude' : ENGINES.has(p) ? p : 'api'; };
 const laneMax = (lane) => (lane === 'codex' ? cfg.maxParallel : lane === 'claude' ? (cfg.maxParallelClaude ?? 2) : cfg.maxParallelApi);
 const runningCount = () => lanes.codex + lanes.claude + lanes.api;
 /** Why a model ref can't run right now, or null. */
 function notReady(ref) {
   const p = parseRef(ref);
   if (p.provider === 'codex') return hasCodex() ? null : 'Codex CLI not found';
-  if (p.provider === 'claude') return claudeNotReady();
+  if (isClaudeProvider(p.provider)) return claudeNotReady(sourceOf(p.provider));
   return refReady(ref) ? null : 'provider not set up / no key';
 }
 let canaryBusy = false;
@@ -198,7 +199,7 @@ function cleanupWorktree(j) {
 function spentToday() {
   const d = today();
   const s = { credits: 0, usd: 0 };
-  for (const j of jobs.values()) if (dayOf(j.created) === d) { s.credits += j.credits || 0; if (j.provider === 'claude') s.claudeUsd = (s.claudeUsd || 0) + (j.usd || 0); else s.usd += j.usd || 0; }
+  for (const j of jobs.values()) if (dayOf(j.created) === d) { s.credits += j.credits || 0; if (isClaudeProvider(j.provider)) s.claudeUsd = (s.claudeUsd || 0) + (j.usd || 0); else s.usd += j.usd || 0; }
   for (const c of canaries) if (dayOf(c.ts) === d) { s.credits += c.credits || 0; s.usd += c.usd || 0; }
   for (const c of consensusRuns) if (dayOf(c.ts) === d) { s.credits += c.credits || 0; s.usd += c.usd || 0; }
   return s;
@@ -323,7 +324,7 @@ function reviewJob(id, body) {
 /** One worker run, whichever engine the model ref needs. */
 function runWorker(ref, opts) {
   if (parseRef(ref).provider === 'codex') return runCodex({ ...opts, model: parseRef(ref).model });
-  if (parseRef(ref).provider === 'claude') return runClaude({ ...opts, model: parseRef(ref).model, persist: opts.bridge !== 'exec' });
+  if (isClaudeProvider(parseRef(ref).provider)) return runClaude({ ...opts, source: sourceOf(parseRef(ref).provider), model: parseRef(ref).model, persist: opts.bridge !== 'exec' });
   return runAgent({ ...opts, model: ref, maxSteps: cfg.apiMaxSteps, retries: cfg.apiRetries, stateDir: path.join(DATA_DIR, 'jobs') });
 }
 const LIMIT_RE = /usage limit|rate limit|quota|too many requests|limit reached|exceeded your|insufficient[_ ]balance|HTTP 429|HTTP 402/i;
@@ -625,8 +626,8 @@ async function consensus(body) {
         const r = await runCodex({ prompt, model: parseRef(ref).model, effort: 'medium', sandbox: 'read-only', cwd: body.cwd && fs.existsSync(body.cwd) ? body.cwd : tmp, outFile: path.join(tmp, `${key}.txt`), timeoutMs: 6 * 60e3, bridge: 'exec' });
         if (r.exitCode !== 0) throw new Error(r.errors.join(' ').slice(0, 300) || `exit ${r.exitCode}`);
         text = r.final; usage = r.usage;
-      } else if (parseRef(ref).provider === 'claude') {
-        const r = await runClaude({ prompt, model: parseRef(ref).model, sandbox: 'read-only', cwd: body.cwd && fs.existsSync(body.cwd) ? body.cwd : tmp, timeoutMs: 6 * 60e3, persist: false });
+      } else if (isClaudeProvider(parseRef(ref).provider)) {
+        const r = await runClaude({ prompt, source: sourceOf(parseRef(ref).provider), model: parseRef(ref).model, sandbox: 'read-only', cwd: body.cwd && fs.existsSync(body.cwd) ? body.cwd : tmp, timeoutMs: 6 * 60e3, persist: false });
         if (r.exitCode !== 0 || !r.final) throw new Error(r.errors.join(' ').slice(0, 300) || `exit ${r.exitCode}`);
         text = r.final; usage = r.usage;
       } else ({ text, usage } = await ask(ref, prompt));
@@ -724,7 +725,7 @@ function sessions() {
   for (const j of jobs.values()) {
     const s = touchS(j.session, j.created); if (!s) continue;
     s.jobs++; s.credits += j.credits || 0; s.usd += j.usd || 0; if (j.manager) s.manager = j.manager;
-    s.crew[`${j.role} (${j.model})`] = j.provider === 'codex' || !j.provider ? 'Codex' : j.provider === 'claude' ? 'Claude Code' : j.provider;
+    s.crew[`${j.role} (${j.model})`] = j.provider === 'codex' || !j.provider ? 'Codex' : isClaudeProvider(j.provider) ? CLAUDE_SOURCES[sourceOf(j.provider)].label : j.provider;
   }
   return [...m.values()].sort((a, b) => b.last - a.last);
 }
@@ -750,7 +751,7 @@ function updateConfig(b) {
 function checkRef(v, where) {
   const s = String(v || '').trim();
   if (!s) throw httpErr(400, `${where}: pick a model`);
-  if (ROLES.includes(s) || s === 'auto') throw httpErr(400, `${where}: "${s}" is a role, not a model. Pick a model such as codex:gpt-6-luna or claude:sonnet.`);
+  if (ROLES.includes(s) || s === 'auto') throw httpErr(400, `${where}: "${s}" is a role, not a model. Pick a model such as codex:gpt-6-luna, claude:sonnet or claudeapp:opus.`);
   const p = parseRef(s);
   if (!p.model) throw httpErr(400, `${where}: "${s}" has no model name after the colon`);
   if (!ENGINES.has(p.provider) && !PRESETS[p.provider] && !listProviders().some((x) => x.id === p.provider)) throw httpErr(400, `${where}: no provider called "${p.provider}". Add it first (Providers page, or "Add a gateway" in the model picker).`);
@@ -763,13 +764,19 @@ function modelCatalog() {
   const cx = hasCodex();
   groups.push({ id: 'codex', label: 'Codex', sub: 'your ChatGPT login', kind: 'engine', state: cx ? 'ready' : 'missing', why: cx ? null : 'Install the Codex CLI (npm i -g @openai/codex), then run: codex login',
     models: codexList() });
-  const cs = claudeState();
-  groups.push({ id: 'claude', label: 'Claude Code', sub: 'your Claude login', kind: 'engine', state: !cs.installed ? 'missing' : cs.loggedIn === false ? 'signin' : 'ready',
-    why: !cs.installed ? 'Install Claude Code (claude.com/claude-code), then run claude once to sign in' : cs.loggedIn === false ? 'Signed out. In a terminal run: claude auth login' : null,
-    models: claudeList() });
+  const cs = claudeState('cli');
+  groups.push({ id: 'claude', label: 'Claude Code CLI', sub: 'the claude command you installed', kind: 'engine', engine: 'cli', state: !cs.installed ? 'missing' : cs.loggedIn === false ? 'signin' : 'ready',
+    path: cs.path, why: !cs.installed ? 'Install Claude Code (claude.com/claude-code), then run claude once to sign in' : cs.loggedIn === false ? 'Signed out. Sign in once (claude auth login): it covers the Claude app engine too' : null,
+    models: claudeList('claude') });
+  const ca = claudeState('app');
+  groups.push({ id: 'claudeapp', label: 'Claude app', sub: ca.version ? `built into the Claude desktop app · Claude Code ${ca.version}` : 'the Claude desktop app (Windows, macOS, Linux)', kind: 'engine', engine: 'app',
+    state: !ca.installed ? 'missing' : ca.loggedIn === false ? 'signin' : 'ready', path: ca.path, version: ca.version,
+    why: !ca.installed ? (ca.appFound ? 'Open the Code tab in the Claude app once so it downloads its Claude Code' : 'Install the Claude desktop app (claude.com/download)')
+      : ca.loggedIn === false ? 'The app signs in only its own chats. Sign this engine in once (wingman claude login --app)' : null,
+    models: claudeList('claudeapp') });
   const have = new Set();
   for (const p of listProviders()) {
-    if (p.id === 'codex' || p.id === 'claude') continue;
+    if (ENGINES.has(p.id)) continue;
     have.add(p.id);
     groups.push({ id: p.id, label: p.label || p.id, sub: p.local ? 'on this machine' : (p.baseUrl || '').replace(/^https?:\/\//, '').replace(/\/v1$/, ''), kind: 'provider', preset: p.preset,
       state: p.enabled === false ? 'off' : p.hasKey ? 'ready' : 'nokey', why: p.enabled === false ? 'Switched off on the Providers page' : p.hasKey ? null : 'No API key yet',
@@ -791,14 +798,14 @@ function codexList() {
   return Object.values(cfg.models).map((m) => ({ id: m, ref: 'codex:' + m, note: tierNote(m) }));
 }
 /** Claude: the always-newest aliases first, then pinned models (from Anthropic's list when a key is there). */
-function claudeList() {
-  const aliases = CLAUDE_MODELS.filter((m) => !m.id.startsWith('claude-')).map((m) => ({ id: m.id, ref: 'claude:' + m.id, note: m.note }));
+function claudeList(prov = 'claude') {
+  const aliases = CLAUDE_MODELS.filter((m) => !m.id.startsWith('claude-')).map((m) => ({ id: m.id, ref: prov + ':' + m.id, note: m.note }));
   const live = discovered('claude').filter((m) => m.id.startsWith('claude-'));
-  const pinned = live.length ? live.map((m) => ({ id: m.id, ref: m.ref, note: m.name || CLAUDE_MODELS.find((x) => x.id === m.id)?.note || 'pinned', isNew: m.isNew }))
-    : CLAUDE_MODELS.filter((m) => m.id.startsWith('claude-')).map((m) => ({ id: m.id, ref: 'claude:' + m.id, note: m.note }));
+  const pinned = live.length ? live.map((m) => ({ id: m.id, ref: prov + ':' + m.id, note: m.name || CLAUDE_MODELS.find((x) => x.id === m.id)?.note || 'pinned', isNew: m.isNew }))
+    : CLAUDE_MODELS.filter((m) => m.id.startsWith('claude-')).map((m) => ({ id: m.id, ref: prov + ':' + m.id, note: m.note }));
   return [...aliases, ...pinned];
 }
-const savedModels = (prov) => (prov === 'codex' ? Object.values(cfg.models) : prov === 'claude' ? CLAUDE_MODELS.map((m) => m.id) : listProviders().find((x) => x.id === prov)?.models || []);
+const savedModels = (prov) => (prov === 'codex' ? Object.values(cfg.models) : isClaudeProvider(prov) ? CLAUDE_MODELS.map((m) => m.id) : listProviders().find((x) => x.id === prov)?.models || []);
 function discoverySummary() {
   const d = discovery();
   return { checkedAt: d.checkedAt, running: isDiscovering(), sources: d.sources, everyHours: cfg.modelCheckHours ?? 12, autoUpgrade: !!cfg.autoUpgrade,
@@ -860,7 +867,7 @@ const server = http.createServer(async (req, res) => {
       const js = [...jobs.values()].filter((j) => !sess || j.session === sess).sort((a, b) => b.created - a.created).slice(0, 300).map(summary);
       const spent = spentToday();
       return send(res, 200, {
-        version: VERSION, os: OS, codex: hasCodex(), claude: claudeState(),
+        version: VERSION, os: OS, codex: hasCodex(), claude: claudeState('cli'), claudeApp: claudeState('app'),
         jobs: js, squads: [...squads.values()].sort((a, b) => b.created - a.created).slice(0, 60).map(squadView), consensus: consensusRuns.slice(-20),
         steps: steps.filter((s) => !sess || s.session === sess).slice(-600), sessions: sessions(), card: card(),
         canaries: canaries.slice(-40), alerts: alerts.slice(-50), creditsToday: spent.credits, usdToday: spent.usd, cfg: publicCfg(),
@@ -889,7 +896,7 @@ const server = http.createServer(async (req, res) => {
     // reading providers, models and repos needs the token too (the dashboard and the tools have it)
     if (req.method === 'GET' && p.startsWith('/api/') && !authed) return send(res, 403, { error: 'bad token' });
     if (req.method === 'GET' && p === '/api/providers') return send(res, 200, { providers: listProviders(), presets: PRESETS });
-    if (req.method === 'GET' && p === '/api/models') { if (url.searchParams.get('fresh') === '1' && (claudeAuthAge() > 60e3 || claudeState().loggedIn !== true)) await Promise.race([refreshClaudeAuth(), new Promise((r) => setTimeout(r, 8e3))]); return send(res, 200, modelCatalog()); }
+    if (req.method === 'GET' && p === '/api/models') { if (url.searchParams.get('fresh') === '1' && ['cli', 'app'].some((x) => claudeAuthAge(x) > 60e3 || claudeState(x).loggedIn !== true)) await Promise.race([refreshAllClaudeAuth(), new Promise((r) => setTimeout(r, 8e3))]); return send(res, 200, modelCatalog()); }
     if (req.method === 'GET' && (m = p.match(/^\/api\/providers\/([\w-]+)\/models$/))) return send(res, 200, { models: await listModels(m[1]) });
     if (req.method === 'GET' && p === '/api/recipes') return send(res, 200, { recipes: recipeList() });
     if (req.method === 'GET' && p === '/api/git') {
@@ -910,6 +917,8 @@ const server = http.createServer(async (req, res) => {
       const sess = req.headers['x-wingman-session'] || b.session;
       if (req.headers['x-wingman-session']) optIn(req.headers['x-wingman-session']); else if (p !== '/api/steps') optIn(b.session);
       if (sess && !b.session) b.session = sess;
+      // opens a visible terminal on this machine running `claude auth login` (the user signs in there; Wingman never sees it)
+      if (p === '/api/claude/login') { const src = b.engine === 'app' ? 'app' : 'cli'; try { return send(res, 200, openClaudeLogin(src)); } catch (e) { return send(res, 400, { error: e.message }); } }
       if (p === '/api/jobs') { mustBeOn(sess); return send(res, 200, resultFor(createJob(b))); }
       if (p === '/api/squads') { mustBeOn(sess); const s = createSquad(b); return send(res, 200, squadResult(s)); }
       if (p === '/api/consensus') { mustBeOn(sess); touch(); return send(res, 200, await consensus(b)); }

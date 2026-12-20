@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Wingman: a lead (amber) flying ahead of two wings (cyan), on an instrument-panel navy squircle -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16223a"/>
+      <stop offset="1" stop-color="#0a0f1a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".3" r=".55">
+      <stop offset="0" stop-color="#ffb454" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ffb454" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lead" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd48f"/>
+      <stop offset="1" stop-color="#ff9526"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9af0fa"/>
+      <stop offset="1" stop-color="#1fb0c8"/>
+    </linearGradient>
+    <linearGradient id="trailL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb454" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffb454" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trailW" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4fd6e8" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#4fd6e8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <rect width="256" height="256" rx="58" fill="url(#glow)"/>
+  <rect x="2" y="2" width="252" height="252" rx="56" fill="none" stroke="#9ab8e6" stroke-opacity=".18" stroke-width="3"/>
+  <!-- contrails -->
+  <rect x="122" y="118" width="12" height="102" rx="6" fill="url(#trailL)"/>
+  <rect x="62" y="178" width="10" height="56" rx="5" fill="url(#trailW)"/>
+  <rect x="184" y="178" width="10" height="56" rx="5" fill="url(#trailW)"/>
+  <!-- lead -->
+  <path d="M128 36 168 124 128 106 88 124Z" fill="url(#lead)"/>
+  <!-- wings -->
+  <path d="M67 118 97 184 67 171 37 184Z" fill="url(#wing)"/>
+  <path d="M189 118 219 184 189 171 159 184Z" fill="url(#wing)"/>
+</svg>

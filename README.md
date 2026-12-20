@@ -1,0 +1,228 @@
+<p align="center"><img src="dashboard/icons/icon-192.png" width="96" height="96" alt="Wingman icon"></p>
+
+<h1 align="center">Wingman</h1>
+
+<p align="center"><b>Your lead AI keeps the hard parts. Cheaper models fly the rest, and every result gets checked.</b></p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-ffb454?style=flat-square"></a>
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-4fd6e8?style=flat-square">
+  <img alt="zero dependencies" src="https://img.shields.io/badge/dependencies-0-4fd6e8?style=flat-square">
+  <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1b2436?style=flat-square">
+  <img alt="MCP server" src="https://img.shields.io/badge/MCP-13%20tools-1b2436?style=flat-square">
+</p>
+
+<p align="center"><img src="docs/deck.png" alt="The Wingman deck: lead, mid and light roles in formation, jobs as flight strips" width="900"></p>
+
+Wingman is a local crew manager for AI coding agents. The agent you already work with (Claude Code, Cursor, Windsurf, Gemini CLI, Codex…) stays the **lead**: it understands you, plans, does the hard parts and reviews every result. Through 13 MCP tools it hands self-contained steps to **worker models** that cost less: your ChatGPT plan through Codex, or any OpenAI-compatible API (DeepSeek, OpenAI, OpenRouter, Groq, Gemini, Mistral, xAI, Together, a company gateway, or Ollama on your own machine).
+
+Every job is checked automatically, scored by the lead, and fed into a scorecard that benches models that keep failing a kind of task. One small Node program, no dependencies, no cloud of its own: everything runs on `127.0.0.1`.
+
+## What it does
+
+- **Roles by importance.** Map *lead*, *mid* and *light* to any models you like. The important part of a task goes to the strongest model, middle work to a solid cheap coder, simple chores to the cheapest or a local model. Each role has fallbacks that take over when a model is down, rate-limited or benched.
+- **Any OpenAI-compatible endpoint.** 17 presets plus custom URLs. Your ChatGPT login works through the Codex CLI; keys stay in a private local file and are never sent to the dashboard.
+- **Squads.** Give one task; the lead model reads the code and splits it into high, mid and low-importance parts, the parts run on the matching roles (read-only ones in parallel), and the lead verifies the combined result. Or keep every high-importance part for your own agent.
+- **Ask several.** The same question to up to 6 models at once, answers side by side, for second opinions on a design or a bug theory.
+- **Git and GitHub shortcuts.** Review the diff, write the commit message, draft the PR, changelog since the last tag, add tests in an isolated worktree, security audit, explain a failed GitHub Actions run, explain code, refresh docs. Each is a checked worker job.
+- **The Wing Inspector.** Automatic checks on every job (it finished, claimed changes match the disk, read-only stayed read-only, protected files untouched, schema, your test command), a daily canary exam per model, and a trust scorecard per model and task kind: trusted, watch, benched, probation.
+- **A real cockpit.** A dashboard and desktop app with jobs as flight strips, a command palette (`Ctrl K` / `⌘ K`), Vim-style navigation and keyboard review.
+- **A CLI** with all of the above, `--json` output and shell completion for bash, zsh, fish and PowerShell.
+- **Spend caps.** Daily caps for Codex credits and API dollars; costs are estimated per job from token usage and your price table.
+
+## Install
+
+Needs [Node.js 20+](https://nodejs.org). Git is recommended (worktrees, recipes); the [GitHub CLI](https://cli.github.com) is optional (PRs, issues, CI).
+
+**macOS and Linux**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/MaxSpecterZero/wingman/main/scripts/install.sh | sh
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://raw.githubusercontent.com/MaxSpecterZero/wingman/main/scripts/install.ps1 | iex
+```
+
+**Or by hand, anywhere**
+
+```sh
+git clone https://github.com/MaxSpecterZero/wingman ~/.wingman/app
+node ~/.wingman/app/bin/wingman.mjs install          # Claude Code
+node ~/.wingman/app/bin/wingman.mjs install --client all
+```
+
+`install` registers the MCP server with your agent, adds the skill and timeline hooks for Claude Code, and creates an app launcher (Start menu on Windows, `~/Applications/Wingman.app` on macOS, a `.desktop` entry on Linux). Supported clients: `claude`, `claude-desktop`, `cursor`, `windsurf`, `gemini`, `codex`, or `all`. `wingman install --off` removes it again; it backs up every settings file it touches.
+
+Then check the setup:
+
+```sh
+wingman doctor
+```
+
+**Release downloads** (for those who'd rather not use the one-liners): see [Releases](https://github.com/MaxSpecterZero/wingman/releases) for `Wingman.exe` (the native Windows window), a Windows zip, a macOS app zip and a Linux tarball.
+
+## Connect your models
+
+```sh
+wingman providers add deepseek            # asks for the key, hidden; then tests it
+wingman providers add openrouter
+wingman providers add ollama              # local, no key
+wingman providers add gateway --base-url https://llm.example.com/v1 --key-env GATEWAY_KEY
+wingman providers                         # list (keys are never printed)
+```
+
+Or use the **Providers** page in the app: pick a preset, paste a key, *Fetch models*, *Test*.
+
+| Preset | Endpoint |
+|---|---|
+| `codex` | your ChatGPT plan through the [Codex CLI](https://github.com/openai/codex) (`codex login`) |
+| `openai`, `deepseek`, `openrouter`, `anthropic`, `gemini`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `moonshot`, `qwen` | their OpenAI-compatible APIs |
+| `ollama`, `lmstudio`, `vllm`, `litellm` | local or self-hosted servers |
+| `custom` | any `…/v1` URL that speaks `chat/completions` |
+
+A key can be saved (kept in `secrets.json` in the data folder, readable only by you) or read from an environment variable (`--key-env`). Models are written as `<provider>:<model>`, for example `deepseek:deepseek-chat` or `ollama:qwen3-coder`.
+
+## Who does what
+
+```sh
+wingman route                                                  # show the map
+wingman route lead deepseek:deepseek-reasoner --fallback codex:gpt-6.2-sol
+wingman route mid  openrouter:qwen/qwen3-coder
+wingman route light ollama:qwen3:8b
+wingman route kind tests light                                 # move a task kind to another role
+```
+
+| Role | Gets by default |
+|---|---|
+| **lead** | `review`, `feature`, `plan`, squad planning and verification |
+| **mid** | `boilerplate`, `tests`, `refactor`, `visual`, `other` |
+| **light** | `search`, `summarize`, `data`, `docs` |
+
+A job can also name its role (`--tier lead`) or an exact model (`--model groq:llama-3.3-70b`).
+
+## Use it
+
+From your agent: say *"use wingman"* in a chat. Wingman is **off by default in every chat** and stays off until you ask; *"wingman off"* stops it. The agent then delegates with the MCP tools, waits, and reviews every result.
+
+From a terminal:
+
+```sh
+wingman run "List every TODO in src/ with file and line" --kind search -w
+wingman squad "Add rate limiting to the API, with tests" --verify -w
+wingman ask "Is a queue or a cron better for these retries?" --models lead,deepseek:deepseek-reasoner --files src/retry.js
+wingman jobs  ·  wingman job <id>  ·  wingman approve <id>  ·  wingman revise <id> "the test misses the empty case"
+```
+
+### Git and GitHub shortcuts
+
+Run inside a repo. Each one is a checked worker job on the role that suits it.
+
+| Command | Does |
+|---|---|
+| `wingman review [--base origin/main]` | bug-hunting review of staged, uncommitted or branch changes |
+| `wingman commit [--yes]` | Conventional Commits message for what is staged (`--yes` commits with it) |
+| `wingman pr [--create]` | PR title and description (`--create` opens it with `gh`) |
+| `wingman changelog [--base v1.2.0]` | Keep a Changelog section since the last tag |
+| `wingman tests` | adds tests for the change in an isolated worktree, returns a patch |
+| `wingman audit` | security audit of the change |
+| `wingman ci [run-id]` | explains the latest failed GitHub Actions run |
+| `wingman explain [path]` | plain-language tour of a file, folder or repo |
+| `wingman docs` | brings README and docs up to date (isolated) |
+| `wingman git status\|log\|branches\|diffstat\|stash\|remotes\|tags\|contributors\|prs\|issues\|runs\|repo` | quick read-only views |
+
+### Shell completion
+
+```sh
+wingman completion bash >> ~/.bashrc
+wingman completion zsh  >> ~/.zshrc
+wingman completion fish > ~/.config/fish/completions/wingman.fish
+wingman completion powershell >> $PROFILE
+```
+
+## The app
+
+`wingman app` opens the cockpit: a native window on Windows (`Wingman.exe`, WebView2), a chromeless Chrome, Edge or Brave window on macOS and Linux, or your browser. The dashboard is also an installable web app (*Install Wingman* in Chrome or Edge). It lives at `http://127.0.0.1:4777/` and is protected by a per-run token.
+
+Pages: **Deck** (the formation and live flight strips), **Jobs**, **Squads**, **Ask several**, **Git & GitHub**, **Providers**, **Routing**, **Inspector**, **Chats** (per-chat on/off switches).
+
+| Keys | Action |
+|---|---|
+| `Ctrl K` / `⌘ K`, `/` | search and run any command |
+| `N` · `Shift S` | new job · new squad |
+| `G` then `D J S A G P R I C` | go to Deck, Jobs, Squads, Ask, Git, Providers, Routing, Inspector, Chats |
+| `J` / `K`, `Enter` | next / previous strip, open it |
+| `A` / `R` / `B` | approve, reject, send back (in an open job) |
+| `Ctrl Enter` | send the form you are in |
+| `?` · `Esc` | all shortcuts · close |
+
+## How the workers are kept honest
+
+1. **Automatic checks on every job:** it finished and answered without giving up; the schema matches; the changes it claims are the changes on disk (silent changes are flagged); read-only stayed read-only; protected paths are untouched; the diff size is sane; your `check_cmd` passes.
+2. **The lead reviews every result** with approve, revise or reject and 1–5 scores against what it would have produced itself. *Revise* sends the critique back to the same worker conversation.
+3. **Spot audits:** new and watch-level pairs are audited on every job, trusted pairs 1 in 8 at random. An audited approval must say what was verified.
+4. **Canary exam:** six small machine-graded tasks on each model's first job of the day, scored against that model's own history, so silent downgrades and bad days get caught.
+5. **Scorecard per model × task kind:**
+
+   | Level | Rule | Effect |
+   |---|---|---|
+   | trusted | ≥85% approved first try, at least 5 jobs | normal use, audited 1 in 8 |
+   | watch | below trusted | every job audited |
+   | benched | <60% approved, or a failed canary | refused; the role's fallback takes over |
+   | probation | after a passed re-exam | until 3 good reviews |
+
+## MCP tools
+
+| Tool | For |
+|---|---|
+| `wingman_delegate` | one self-contained step to a worker (role or model, sandbox, check command, protected paths, schema, isolated worktree) |
+| `wingman_squad` | a multi-part task split by importance across lead, mid and light |
+| `wingman_consensus` | the same question to several models, answers side by side |
+| `wingman_recipe` | the git and GitHub shortcuts above |
+| `wingman_wait`, `wingman_review`, `wingman_result`, `wingman_cancel` | the job loop |
+| `wingman_status`, `wingman_providers`, `wingman_canary`, `wingman_note`, `wingman_switch` | state, providers (no keys), exams, timeline notes, per-chat on/off |
+
+## Configuration
+
+Settings live in `config.json` in the data folder (`~/.wingman`, or `WINGMAN_DATA`). Change them in the app, with `wingman config <key> <value>`, or by hand.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `roles` | Codex models | model per role |
+| `fallbacks` | none | models tried in order when a role's model fails |
+| `routing` | see above | task kind → role |
+| `squadLead` | `model` | `claude`: high-importance squad parts go back to your agent |
+| `maxParallel` / `maxParallelApi` | 2 / 4 | jobs at once (Codex / APIs) |
+| `dailyCreditCap` / `dailyUsdCap` | 25 / 5 | stop new jobs for the day at this estimated spend |
+| `prices` | `{}` | USD per million tokens, e.g. `{"deepseek:deepseek-chat": {"in": 0.28, "out": 0.42}}` |
+| `jobTimeoutMin` | 15 | per job |
+| `idleMin` | 20 | the broker stops itself after this many quiet minutes |
+| `canaryDaily` | `true` | daily exam per model |
+| `auditEvery` | 8 | trusted pairs: 1 in N jobs audited |
+| `port` | 4777 | dashboard and API port on 127.0.0.1 |
+
+## Security and privacy
+
+- Everything listens on `127.0.0.1` only. Requests need the per-run token; a host check blocks DNS-rebinding.
+- API keys are stored in `secrets.json` (file mode 600 on macOS and Linux) and never leave the broker: not to the dashboard, not to the MCP tools, not to the workers.
+- Workers run in the folder you give them. API workers get a small tool set (list, read, search, read-only git; write and run only in write jobs) that cannot leave that folder. Write jobs in git repos can run in a throwaway worktree and come back as a patch.
+- Wingman sends your prompts only to the providers you set up. It has no telemetry.
+
+## Develop
+
+```sh
+git clone https://github.com/MaxSpecterZero/wingman && cd wingman
+node bin/wingman.mjs doctor
+npm test                       # offline suite, no model is called
+node test/run-all.mjs --live   # also the tests that call real Codex models
+```
+
+The code is plain ES modules with no build step: `src/broker.mjs` (job server), `src/agent.mjs` (tool loop for API workers), `src/providers.mjs`, `src/codex.mjs`, `src/inspector.mjs`, `src/recipes.mjs`, `src/mcp.mjs`, `bin/wingman.mjs` (CLI), `dashboard/index.html` (the whole app UI). The Windows window is in `app/source` (C#, .NET 10); `scripts/make-icons.mjs` renders every icon from `dashboard/icon.svg`.
+
+Ideas borrowed, with thanks, from the patterns of open projects in this space: architect and editor models working as a pair, gateways that put many providers behind one API, multi-model consensus tools for MCP, and agent CLIs with git workflows. No code was copied.
+
+## Licence
+
+[MIT](LICENSE) © Max Specter

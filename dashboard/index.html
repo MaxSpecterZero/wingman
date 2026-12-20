@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0f1a">
+<title>Wingman</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/wingman.ico" sizes="any">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+@font-face{font-family:"Geist";src:url(/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(/fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  /* instrument-panel navy, two meaning-bound accents: amber = lead, cyan = wings */
+  --sky:#0a0f1a; --panel:#0f1624; --panel2:#141d2e; --raise:#1a2438; --hover:#1e2a40;
+  --rule:rgba(150,180,230,.09); --rule2:rgba(150,180,230,.16);
+  --ink:#e8edf5; --mute:#93a1b8; --dim:#5d6b82;
+  --lead:#ffb454; --lead-soft:rgba(255,180,84,.13); --wing:#4fd6e8; --wing-soft:rgba(79,214,232,.12);
+  --ok:#5ad19a; --warn:#f2c14e; --bad:#ff6b6b; --run:#7aa7ff;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+  --f11:11px; --f12:12px; --f13:13.5px; --f15:15px; --f20:20px; --f28:28px; --f40:40px;
+  --r1:6px; --r2:10px; --r3:16px;
+  --sans:"Geist","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Geist Mono","Cascadia Mono","SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--sky);color:var(--ink);font:400 var(--f13)/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+body{background:
+  radial-gradient(1200px 600px at 78% -10%,rgba(79,214,232,.07),transparent 60%),
+  radial-gradient(900px 500px at 10% 110%,rgba(255,180,84,.05),transparent 60%),
+  var(--sky)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px);
+  background-size:48px 48px;mask-image:radial-gradient(ellipse at 60% 30%,#000 20%,transparent 75%)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+::selection{background:var(--wing-soft)}
+:focus-visible{outline:2px solid var(--wing);outline-offset:2px;border-radius:var(--r1)}
+.mono{font-family:var(--mono);font-feature-settings:"zero"} .mute{color:var(--mute)} .dim{color:var(--dim)} .nw{white-space:nowrap}
+.trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:#243049;border-radius:10px;border:3px solid transparent;background-clip:padding-box} ::-webkit-scrollbar-track{background:transparent}
+[hidden]{display:none!important}
+
+/* ---------- shell ---------- */
+.app{position:relative;display:grid;grid-template-columns:220px minmax(0,1fr);height:100vh;height:100dvh}
+.rail{border-right:1px solid var(--rule);background:rgba(10,15,26,.72);backdrop-filter:blur(14px);display:flex;flex-direction:column;padding:var(--s4) var(--s3);gap:2px;min-height:0;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px var(--s2) var(--s4)}
+.brand svg{width:30px;height:30px;flex:none}
+.brand b{font-weight:650;font-size:var(--f15);letter-spacing:-.015em}
+.brand small{display:block;color:var(--dim);font:500 var(--f11) var(--mono)}
+.nav{display:flex;align-items:center;gap:10px;height:34px;padding:0 var(--s2);border-radius:var(--r1);color:var(--mute);border:0;background:none;width:100%;text-align:left;text-decoration:none;font-weight:470;transition:background .12s,color .12s}
+.nav svg{width:16px;height:16px;flex:none}
+.nav:hover{background:var(--hover);color:var(--ink)}
+.nav:hover kbd,.nav:focus-visible kbd{opacity:1}
+.nav[aria-current=page]{background:var(--panel2);color:var(--ink);box-shadow:inset 2px 0 0 var(--wing)}
+.nav kbd{opacity:0;transition:opacity .12s;margin-left:auto;font:500 10px var(--mono);color:var(--dim);border:1px solid var(--rule2);border-radius:4px;padding:0 4px;line-height:16px}
+.nav .n{margin-left:auto;font:600 var(--f11) var(--mono);color:var(--wing);white-space:nowrap}
+.nav .n+kbd{margin-left:6px}
+.navgap{height:var(--s3)}
+.rail-foot{margin-top:auto;padding:var(--s3) var(--s2) 0;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:6px;font-size:var(--f12)}
+.gauge{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center}
+.gauge .bar{grid-column:1/-1;height:4px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.gauge .bar i{display:block;height:100%;width:0;border-radius:4px;transition:width .4s var(--ease)}
+.gauge span:nth-child(2){text-align:right;font:500 var(--f11) var(--mono);color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--dim);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(90,209,154,.18)}
+.dot.bad{background:var(--bad)}
+
+.main{min-width:0;min-height:0;overflow:auto;scroll-behavior:smooth}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s6);border-bottom:1px solid var(--rule);background:rgba(10,15,26,.8);backdrop-filter:blur(14px)}
+.top h1{margin:0;font-size:var(--f20);font-weight:620;letter-spacing:-.02em}
+.top .sub{color:var(--mute);font-size:var(--f12)}
+.top .grow{flex:1}
+.search{display:flex;align-items:center;gap:8px;height:34px;min-width:240px;padding:0 10px;border:1px solid var(--rule2);border-radius:var(--r2);background:var(--panel);color:var(--dim);font-size:var(--f12)}
+.search:hover{border-color:var(--wing);color:var(--mute)}
+.search kbd{margin-left:auto;font:500 10px var(--mono);border:1px solid var(--rule2);border-radius:4px;padding:0 5px}
+.top .menu-btn{display:none}
+.page{padding:var(--s5) var(--s6) var(--s7);max-width:1480px}
+.section{margin-top:var(--s6)}
+.section>h2{display:flex;align-items:baseline;gap:var(--s3);margin:0 0 var(--s3);font-size:var(--f15);font-weight:600;letter-spacing:-.01em}
+.section>h2 .hint{font-weight:400;font-size:var(--f12);color:var(--dim)}
+.section>h2 .act{margin-left:auto}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r1);border:1px solid var(--rule2);background:var(--panel2);font-weight:520;font-size:var(--f12);white-space:nowrap;transition:background .12s,border-color .12s}
+.btn:hover{background:var(--hover);border-color:var(--mute)}
+.btn.pri{background:var(--wing);border-color:var(--wing);color:#062027}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.lead{background:var(--lead);border-color:var(--lead);color:#2b1700}
+.btn.ghost{background:none;border-color:transparent;color:var(--mute)} .btn.ghost:hover{color:var(--ink);background:var(--hover)}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn svg{width:14px;height:14px}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--f12);color:var(--mute);font-weight:500;min-width:0}
+label.f small{color:var(--dim);font-weight:400}
+.in,select.in,textarea.in{height:34px;padding:0 10px;border-radius:var(--r1);border:1px solid var(--rule2);background:var(--sky);color:var(--ink);font-size:var(--f13);min-width:0;width:100%}
+textarea.in{height:auto;min-height:110px;padding:10px;resize:vertical;line-height:1.55}
+.in:focus{outline:none;border-color:var(--wing);box-shadow:0 0 0 3px var(--wing-soft)}
+.in.mono{font-size:var(--f12)}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:var(--f12);color:var(--mute);cursor:pointer;user-select:none}
+.chk input{accent-color:var(--wing);width:15px;height:15px}
+.seg{display:inline-flex;padding:3px;border-radius:var(--r2);background:var(--panel);border:1px solid var(--rule)}
+.seg button{border:0;background:none;height:28px;padding:0 12px;border-radius:7px;color:var(--mute);font-size:var(--f12);font-weight:520}
+.seg button[aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.05) inset}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s4)}
+.row{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.panel{background:linear-gradient(180deg,rgba(26,36,56,.55),rgba(15,22,36,.75));border:1px solid var(--rule);border-radius:var(--r3);padding:var(--s5)}
+.panel.tight{padding:var(--s4)}
+.empty{padding:var(--s6) var(--s4);text-align:center;color:var(--mute);border:1px dashed var(--rule2);border-radius:var(--r3)}
+.empty b{display:block;color:var(--ink);font-weight:560;margin-bottom:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:20px;font:550 var(--f11) var(--sans);background:var(--panel2);color:var(--mute);border:1px solid var(--rule);white-space:nowrap}
+.chip.lead{color:var(--lead);background:var(--lead-soft);border-color:transparent}
+.chip.mid,.chip.light{color:var(--wing);background:var(--wing-soft);border-color:transparent}
+.chip.ok{color:var(--ok)} .chip.bad{color:var(--bad)} .chip.warn{color:var(--warn)} .chip.run{color:var(--run)}
+table{width:100%;border-collapse:collapse;font-size:var(--f12)}
+th{text-align:left;font-weight:520;color:var(--dim);padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:middle}
+tr.click{cursor:pointer} tr.click:hover td{background:rgba(30,42,64,.5)}
+.tablewrap{overflow:auto;border:1px solid var(--rule);border-radius:var(--r3);background:rgba(15,22,36,.6)}
+
+/* ---------- formation (the signature element) ---------- */
+.formation{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:var(--s5);padding:var(--s5);border:1px solid var(--rule);border-radius:var(--r3);overflow:hidden;
+  background:radial-gradient(600px 260px at 30% 40%,rgba(255,180,84,.08),transparent 70%),radial-gradient(500px 300px at 80% 70%,rgba(79,214,232,.07),transparent 70%),rgba(12,18,30,.8)}
+.formation svg.sky{width:100%;height:auto;display:block;overflow:visible}
+.formation .contrail{stroke-dasharray:3 9;animation:trail 1.2s linear infinite}
+@keyframes trail{to{stroke-dashoffset:-24}}
+.formation .idle .contrail{animation:none;opacity:.25}
+.ship{cursor:pointer}
+.ship:hover .hull{filter:brightness(1.2)}
+.ship text{font-family:var(--sans)}
+.roles{display:flex;flex-direction:column;gap:var(--s3);justify-content:center}
+.role{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:var(--s3);align-items:center;padding:var(--s3) var(--s4);border-radius:var(--r2);background:rgba(10,15,26,.6);border:1px solid var(--rule)}
+.role .tick{height:100%;min-height:36px;border-radius:4px;background:var(--wing)}
+.role.lead .tick{background:var(--lead)}
+.role b{display:block;font-weight:600}
+.role b small{font-weight:450;color:var(--mute);font-size:var(--f12);margin-left:6px}
+.role .model{display:block;font:500 var(--f12) var(--mono);color:var(--ink);overflow-wrap:anywhere;margin-top:2px}
+.role .sub{display:block;font-size:var(--f11);color:var(--mute);overflow-wrap:anywhere;margin-top:2px}
+.role .stat{text-align:right;font-size:var(--f11);color:var(--mute);line-height:1.2}
+.role .stat strong{display:block;font:600 var(--f20) var(--sans);color:var(--ink);letter-spacing:-.02em}
+.formation .caption{grid-column:1/-1;display:flex;gap:var(--s5);flex-wrap:wrap;color:var(--mute);font-size:var(--f12);border-top:1px solid var(--rule);padding-top:var(--s3)}
+.formation .caption b{color:var(--ink);font-weight:560}
+
+/* ---------- strip board: every job is a flight strip ---------- */
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
+.lane{min-width:0;display:flex;flex-direction:column;gap:6px;padding:var(--s2);border-radius:var(--r2);background:rgba(10,15,26,.55);border:1px solid var(--rule);min-height:120px}
+.lane h3{display:flex;align-items:center;gap:8px;margin:2px 4px 6px;font-size:var(--f12);font-weight:560;color:var(--mute)}
+.lane h3 span{margin-left:auto;font:600 var(--f11) var(--mono);color:var(--dim)}
+.strip{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 10px 8px 14px;border-radius:7px;background:var(--panel2);border:1px solid var(--rule);cursor:pointer;text-align:left;width:100%;color:var(--ink);transition:border-color .12s,transform .12s}
+.strip::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:7px 0 0 7px;background:var(--wing)}
+.strip.lead::before{background:var(--lead)}
+.strip:hover{border-color:var(--rule2);transform:translateX(2px)}
+.strip .cs{font:600 var(--f12) var(--mono);letter-spacing:.02em}
+.strip .tt{grid-column:1/-1;font-size:var(--f12);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip .meta{grid-column:1/-1;display:flex;gap:8px;font:500 var(--f11) var(--mono);color:var(--dim);overflow:hidden;white-space:nowrap}
+.strip .st{font:550 var(--f11) var(--sans);justify-self:end}
+.strip.flying .st{color:var(--run)}
+.strip.flying::after{content:"";position:absolute;left:4px;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--run),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:scan 1.6s linear infinite}
+@keyframes scan{from{background-position:-50% 0}to{background-position:150% 0}}
+.st-approved{color:var(--ok)} .st-done{color:var(--warn)} .st-failed-check,.st-failed,.st-lost,.st-rejected{color:var(--bad)} .st-running,.st-checking{color:var(--run)} .st-queued,.st-cancelled{color:var(--dim)}
+
+/* ---------- timeline ---------- */
+.tl{display:flex;flex-direction:column;max-height:420px;overflow:auto;border:1px solid var(--rule);border-radius:var(--r3);background:rgba(10,15,26,.55)}
+.tl .ev{display:grid;grid-template-columns:64px 76px minmax(0,1fr);gap:10px;padding:7px 12px;border-bottom:1px solid var(--rule);font-size:var(--f12)}
+.tl .ev:last-child{border-bottom:0}
+.tl .ev time{font:500 var(--f11) var(--mono);color:var(--dim);padding-top:1px}
+.tl .ev .who{font-weight:560;color:var(--wing)} .tl .ev .who.lead{color:var(--lead)} .tl .ev .who.claude{color:#d9b8ff}
+.tl .ev .tx{color:var(--mute);overflow-wrap:anywhere}
+.tl .ev.issue .tx{color:var(--bad)}
+.alerts{display:flex;flex-direction:column;gap:6px;margin-bottom:var(--s4)}
+.alert{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:var(--r2);border:1px solid rgba(242,193,78,.3);background:rgba(242,193,78,.07);font-size:var(--f12)}
+.alert.bad{border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.07)}
+.alert time{margin-left:auto;color:var(--dim);font:500 var(--f11) var(--mono)}
+
+/* ---------- providers ---------- */
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:var(--s3)}
+.pcard{display:flex;flex-direction:column;gap:10px;padding:var(--s4);border-radius:var(--r3);border:1px solid var(--rule);background:rgba(15,22,36,.75)}
+.pcard header{display:flex;align-items:center;gap:10px}
+.pcard .mark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 var(--f13) var(--mono);background:var(--raise);color:var(--wing);flex:none}
+.pcard.codex .mark{color:var(--lead)}
+.pcard header b{font-weight:600} .pcard header small{display:block;color:var(--dim);font:500 var(--f11) var(--mono)}
+.pcard .models{display:flex;flex-wrap:wrap;gap:4px}
+.pcard .models code{font:500 var(--f11) var(--mono);padding:2px 6px;border-radius:5px;background:var(--sky);color:var(--mute);border:1px solid var(--rule)}
+.pcard footer{display:flex;gap:6px;margin-top:auto;flex-wrap:wrap}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{height:30px;padding:0 12px;border-radius:20px;border:1px solid var(--rule2);background:var(--panel);font-size:var(--f12);color:var(--mute)}
+.presets button:hover,.presets button[aria-pressed=true]{border-color:var(--wing);color:var(--ink);background:var(--wing-soft)}
+
+/* ---------- routing ---------- */
+.rolecards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
+.rolecard{padding:var(--s4);border-radius:var(--r3);border:1px solid var(--rule);background:rgba(15,22,36,.75);display:flex;flex-direction:column;gap:var(--s3);border-top:3px solid var(--wing)}
+.rolecard.lead{border-top-color:var(--lead)}
+.rolecard h3{margin:0;font-size:var(--f15);font-weight:620}
+.rolecard p{margin:0;color:var(--mute);font-size:var(--f12)}
+.matrix td,.matrix th{text-align:center}
+.matrix td:first-child,.matrix th:first-child{text-align:left}
+.matrix input{accent-color:var(--wing);width:16px;height:16px;cursor:pointer}
+.matrix td.leadcol input{accent-color:var(--lead)}
+
+/* ---------- drawer, palette, toast ---------- */
+.scrim{position:fixed;inset:0;background:rgba(3,6,12,.6);backdrop-filter:blur(3px);z-index:20;opacity:0;pointer-events:none;transition:opacity .18s}
+.scrim.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,100vw);z-index:21;background:var(--panel);border-left:1px solid var(--rule2);transform:translateX(102%);transition:transform .24s var(--ease);display:flex;flex-direction:column}
+.drawer.show{transform:none}
+.drawer header{display:flex;align-items:center;gap:var(--s3);padding:var(--s4) var(--s5);border-bottom:1px solid var(--rule)}
+.drawer header h2{margin:0;font-size:var(--f15);font-weight:600;min-width:0}
+.drawer .body{flex:1;overflow:auto;padding:var(--s5);display:flex;flex-direction:column;gap:var(--s4)}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 12px;font-size:var(--f12)}
+.kv dt{color:var(--dim)} .kv dd{margin:0;overflow-wrap:anywhere}
+pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--rule);border-radius:var(--r2);font:450 var(--f12)/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto;color:#cdd6e4}
+.palette{position:fixed;left:50%;top:14vh;transform:translate(-50%,-8px);width:min(620px,calc(100vw - 24px));z-index:31;background:var(--panel);border:1px solid var(--rule2);border-radius:var(--r3);box-shadow:0 30px 80px rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .14s,transform .14s}
+.palette.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.palette input{width:100%;height:52px;border:0;border-bottom:1px solid var(--rule);background:none;padding:0 var(--s5);font-size:var(--f15);outline:none}
+.palette ul{list-style:none;margin:0;padding:6px;max-height:380px;overflow:auto}
+.palette li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r1);cursor:pointer;font-size:var(--f13)}
+.palette li small{color:var(--dim);font-size:var(--f12)}
+.palette li kbd{margin-left:auto;font:500 10px var(--mono);color:var(--dim);border:1px solid var(--rule2);border-radius:4px;padding:1px 5px}
+.palette li[aria-selected=true]{background:var(--raise)}
+.palette li .g{width:18px;color:var(--wing);text-align:center}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px;font-size:var(--f12)}
+.keys div{display:flex;justify-content:space-between;gap:var(--s3);padding:6px 0;border-bottom:1px solid var(--rule)}
+.keys kbd{font:500 var(--f11) var(--mono);border:1px solid var(--rule2);border-radius:4px;padding:1px 6px;color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:40;padding:10px 16px;border-radius:var(--r2);background:var(--raise);border:1px solid var(--rule2);box-shadow:0 10px 40px rgba(0,0,0,.4);font-size:var(--f12);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)} .toast.err{border-color:rgba(255,107,107,.5);color:#ffc9c9}
+
+/* chats */
+.chats{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:var(--r3);overflow:hidden;background:rgba(15,22,36,.6)}
+.chat{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:var(--s3);align-items:center;padding:12px var(--s4);border-bottom:1px solid var(--rule)}
+.chat:last-child{border-bottom:0}
+.chat .av{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--raise);font-weight:650;color:var(--mute)}
+.chat.on .av{background:var(--wing-soft);color:var(--wing)}
+.chat b{display:block;font-weight:540;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat small{color:var(--dim);font-size:var(--f11)}
+.switch{width:40px;height:22px;border-radius:22px;border:0;background:var(--raise);position:relative;transition:background .15s;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mute);transition:transform .15s var(--ease),background .15s}
+.switch[aria-checked=true]{background:var(--wing)} .switch[aria-checked=true]::after{transform:translateX(18px);background:#062027}
+
+/* answers (ask) */
+.answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--s3)}
+.answer{border:1px solid var(--rule);border-radius:var(--r3);background:rgba(15,22,36,.75);display:flex;flex-direction:column;min-width:0}
+.answer header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--rule);font:550 var(--f12) var(--mono)}
+.answer header span{margin-left:auto;color:var(--dim);font-weight:500}
+.answer .txt{padding:14px;white-space:pre-wrap;font-size:var(--f13);line-height:1.6;overflow-wrap:anywhere;max-height:520px;overflow:auto}
+
+/* ---------- responsive ---------- */
+@media (max-width:1180px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.rolecards{grid-template-columns:1fr}}
+@media (max-width:980px){.formation{grid-template-columns:1fr}.formation svg.sky{max-height:230px}}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .rail{position:fixed;inset:0 auto 0 0;width:260px;z-index:25;transform:translateX(-102%);transition:transform .22s var(--ease);background:var(--panel)}
+  .rail.show{transform:none}
+  .top .menu-btn{display:inline-flex}
+  .top{padding:var(--s3) var(--s4)}
+  .search{min-width:0;flex:none;width:38px;padding:0;justify-content:center} .search span,.search kbd{display:none}
+  .page{padding:var(--s4) var(--s4) var(--s7)}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .board{grid-template-columns:1fr}
+  .keys{grid-template-columns:1fr}
+  .tl .ev{grid-template-columns:52px minmax(0,1fr)} .tl .ev .who{grid-column:2} .tl .ev .tx{grid-column:2}
+  .hide-sm{display:none}
+  .top .sub{display:none}
+  .section>h2{flex-wrap:wrap}
+  .section>h2 .hint{flex-basis:100%;order:2}
+  .formation{padding:var(--s4)}
+  .formation svg.sky text{display:none}
+  .formation svg.sky{max-height:150px}
+  .role{grid-template-columns:4px minmax(0,1fr)}
+  .role .stat{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline}
+  .role .stat strong{display:inline;font-size:var(--f15)}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Pages">
+    <div class="brand">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><use href="#logo"/></svg>
+      <div><b>Wingman</b><small id="ver">v2</small></div>
+    </div>
+    <a class="nav" href="#deck" data-v="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 19l8-4 8 4z"/></svg>Deck<kbd>G D</kbd></a>
+    <a class="nav" href="#jobs" data-v="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="4" rx="1"/><rect x="3" y="11" width="18" height="4" rx="1"/><rect x="3" y="17" width="12" height="3" rx="1"/></svg>Jobs<span class="n" id="nJobs"></span><kbd>G J</kbd></a>
+    <a class="nav" href="#squads" data-v="squads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 8 11h8zM6 13l-3 6h6zM18 13l-3 6h6z"/></svg>Squads<span class="n" id="nSquads"></span><kbd>G S</kbd></a>
+    <a class="nav" href="#ask" data-v="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h11v8H8l-4 3zM15 9h5v8l-3-2h-6v-2"/></svg>Ask several<kbd>G A</kbd></a>
+    <a class="nav" href="#git" data-v="git"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 8v8M18 11c0 4-6 3-11 6"/></svg>Git &amp; GitHub<kbd>G G</kbd></a>
+    <div class="navgap"></div>
+    <a class="nav" href="#providers" data-v="providers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v6a5 5 0 0 1-10 0zM9 3v4M15 3v4M12 18v3"/></svg>Providers<kbd>G P</kbd></a>
+    <a class="nav" href="#routing" data-v="routing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h6l4 6-4 6H4M14 12h6M17 9l3 3-3 3"/></svg>Routing<kbd>G R</kbd></a>
+    <a class="nav" href="#inspector" data-v="inspector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M8.5 11l2 2 3.5-4"/></svg>Inspector<span class="n" id="nBench"></span><kbd>G I</kbd></a>
+    <a class="nav" href="#chats" data-v="chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="3"/></svg>Chats<span class="n" id="nChats"></span><kbd>G C</kbd></a>
+    <div class="rail-foot">
+      <div class="gauge"><span>Codex today</span><span id="gCr">0 / 0 cr</span><div class="bar"><i id="bCr"></i></div></div>
+      <div class="gauge"><span>API today</span><span id="gUsd">$0 / $0</span><div class="bar"><i id="bUsd"></i></div></div>
+      <div class="row" style="gap:8px;margin-top:4px"><span class="dot" id="live"></span><span class="mute" id="brokerTxt">Connecting…</span></div>
+      <button class="btn ghost" style="justify-content:flex-start;padding:0 2px" data-cmd="keys">Keyboard shortcuts <kbd class="mono dim" style="margin-left:auto">?</kbd></button>
+    </div>
+  </nav>
+
+  <div class="main" id="main">
+    <header class="top">
+      <button class="btn ghost menu-btn" id="menuBtn" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div><h1 id="title">Deck</h1><div class="sub" id="subtitle"></div></div>
+      <div class="grow"></div>
+      <button class="search" id="openPal" aria-label="Search and run commands"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search or run a command</span><kbd id="palKey">Ctrl K</kbd></button>
+      <button class="btn pri" data-cmd="new-job"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span class="hide-sm">New job</span></button>
+    </header>
+
+    <!-- DECK -->
+    <section class="page" id="v-deck">
+      <div class="alerts" id="alerts"></div>
+      <div class="formation" id="formation"></div>
+      <div class="section">
+        <h2>Strip board <span class="hint">every job is a strip; click one to read it, review it or send it back</span></h2>
+        <div class="board" id="board"></div>
+      </div>
+      <div class="section grid2">
+        <div><h2 style="margin:0 0 12px;font-size:var(--f15);font-weight:600">Live radio</h2><div class="tl" id="timeline"></div></div>
+        <div><h2 style="margin:0 0 12px;font-size:var(--f15);font-weight:600">Squads in the air</h2><div id="deckSquads"></div></div>
+      </div>
+    </section>
+
+    <!-- JOBS -->
+    <section class="page" id="v-jobs" hidden>
+      <div class="panel" id="composer">
+        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Hand a job to a worker</h2>
+        <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">Write the brief as if the worker knows nothing else: the goal, the files, what done looks like.</p>
+        <form id="jobForm" class="grid2" style="align-items:start">
+          <label class="f" style="grid-column:1/-1">Brief<textarea class="in" name="brief" required placeholder="In src/utils/date.js add a formatRelative(ms) helper that returns '3 min ago' style strings, with tests in test/date.test.js. Done when npm test passes."></textarea></label>
+          <label class="f">Who does it<select class="in" name="tier" id="jobTier"><option value="auto">Auto (by kind)</option><option value="lead">Lead</option><option value="mid">Mid</option><option value="light">Light</option><option value="model">A specific model…</option></select></label>
+          <label class="f" id="jobModelWrap" hidden>Model<input class="in mono" name="model" list="modelRefs" placeholder="deepseek:deepseek-chat"></label>
+          <label class="f">Kind<select class="in" name="kind" id="jobKind"></select></label>
+          <label class="f" style="grid-column:1/-1">Working folder<small>absolute path on this machine</small><input class="in mono" name="cwd" id="jobCwd" required placeholder="/home/you/project"></label>
+          <label class="f">Check command <small>optional, runs after the worker</small><input class="in mono" name="checkCmd" placeholder="npm test"></label>
+          <label class="f">Title <small>optional</small><input class="in" name="title" placeholder="Relative date helper"></label>
+          <div class="row" style="grid-column:1/-1">
+            <label class="chk"><input type="checkbox" name="write"> Let it change files</label>
+            <label class="chk"><input type="checkbox" name="isolate"> Work in a git worktree and return a patch</label>
+            <div class="grow" style="flex:1"></div>
+            <button class="btn pri" type="submit">Send to worker</button>
+          </div>
+        </form>
+      </div>
+      <div class="section">
+        <h2>All jobs <span class="act seg" id="jobFilter"><button aria-pressed="true" data-f="all">All</button><button aria-pressed="false" data-f="live">In the air</button><button aria-pressed="false" data-f="review">Needs review</button><button aria-pressed="false" data-f="bad">Problems</button></span></h2>
+        <div class="tablewrap"><table><thead><tr><th>Job</th><th>Title</th><th class="hide-sm">Role</th><th class="hide-sm">Model</th><th>Status</th><th class="hide-sm">Checks</th><th class="hide-sm">Cost</th><th class="hide-sm">When</th></tr></thead><tbody id="jobRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- SQUADS -->
+    <section class="page" id="v-squads" hidden>
+      <div class="panel">
+        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Launch a squad</h2>
+        <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">The lead plans the task into parts and rates each part's importance. High-importance parts go to the lead, the middle ones to mid, simple ones to light. Parts run in parallel where they can.</p>
+        <form id="squadForm" class="grid2" style="align-items:start">
+          <label class="f" style="grid-column:1/-1">Task<textarea class="in" name="task" required placeholder="Add CSV export to the reports page: a button, a /api/reports.csv endpoint with the same filters, and tests for both."></textarea></label>
+          <label class="f">Working folder<input class="in mono" name="cwd" id="squadCwd" required placeholder="/home/you/project"></label>
+          <label class="f">Who plans<select class="in" name="lead"><option value="model">The lead model plans</option><option value="claude">Claude plans; high-importance parts come back to Claude</option></select></label>
+          <div class="row" style="grid-column:1/-1">
+            <label class="chk"><input type="checkbox" name="verify" checked> Lead verifies the result at the end</label>
+            <label class="chk"><input type="checkbox" name="isolate"> Each part in its own worktree</label>
+            <div style="flex:1"></div>
+            <button class="btn lead" type="submit">Launch squad</button>
+          </div>
+        </form>
+      </div>
+      <div class="section"><h2>Squads</h2><div id="squadList"></div></div>
+    </section>
+
+    <!-- ASK -->
+    <section class="page" id="v-ask" hidden>
+      <div class="panel">
+        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Ask several models the same question</h2>
+        <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">Each model answers on its own, without seeing the others. Good for design choices, risky changes and second opinions.</p>
+        <form id="askForm" class="grid2" style="align-items:start">
+          <label class="f" style="grid-column:1/-1">Question<textarea class="in" name="question" required placeholder="Should this service keep sessions in Redis or in signed cookies? We run 3 instances behind a load balancer."></textarea></label>
+          <label class="f">Models <small>roles or provider:model, comma separated</small><input class="in mono" name="models" list="modelRefs" value="lead,mid"></label>
+          <label class="f">Files to include <small>optional, relative to the folder</small><input class="in mono" name="files" placeholder="src/session.js, docs/arch.md"></label>
+          <label class="f" style="grid-column:1/-1">Folder <small>needed only with files</small><input class="in mono" name="cwd" id="askCwd" placeholder="/home/you/project"></label>
+          <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn pri" type="submit" id="askBtn">Ask</button></div>
+        </form>
+      </div>
+      <div class="section"><h2>Answers</h2><div id="askOut"></div></div>
+    </section>
+
+    <!-- GIT -->
+    <section class="page" id="v-git" hidden>
+      <div class="panel tight">
+        <form id="repoForm" class="row">
+          <label class="f" style="flex:1;min-width:240px">Repository folder<input class="in mono" id="repo" placeholder="/home/you/project" required></label>
+          <button class="btn" type="submit" style="align-self:flex-end">Open</button>
+        </form>
+      </div>
+      <div class="section">
+        <h2>Worker chores <span class="hint">each runs as a checked job on the role it fits; you approve the result</span></h2>
+        <div class="pcards" id="recipes"></div>
+      </div>
+      <div class="section">
+        <h2>Quick looks <span class="hint">read-only git and GitHub views</span><span class="act seg" id="gitViews"></span></h2>
+        <pre class="out" id="gitOut">Open a repository to see its status.</pre>
+      </div>
+    </section>
+
+    <!-- PROVIDERS -->
+    <section class="page" id="v-providers" hidden>
+      <div class="pcards" id="provCards"></div>
+      <div class="section panel">
+        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Connect a model provider</h2>
+        <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">Any endpoint that speaks the OpenAI chat-completions protocol works: hosted APIs, gateways like OpenRouter or LiteLLM, and local servers like Ollama or LM Studio. Keys stay on this machine, in a private file or an environment variable.</p>
+        <div class="presets" id="presets"></div>
+        <form id="provForm" class="grid2" style="margin-top:var(--s4);align-items:start">
+          <label class="f">Name <small>short id, used in model refs like name:model</small><input class="in mono" name="id" required pattern="[a-z0-9][a-z0-9_-]{1,31}" placeholder="deepseek"></label>
+          <label class="f">Label<input class="in" name="label" placeholder="DeepSeek"></label>
+          <label class="f" style="grid-column:1/-1">Base URL<input class="in mono" name="baseUrl" placeholder="https://api.deepseek.com/v1"></label>
+          <label class="f">API key <small>saved privately on this machine; leave empty to use the variable</small><input class="in mono" name="apiKey" type="password" autocomplete="off" placeholder="sk-…"></label>
+          <label class="f">Or read it from an environment variable<input class="in mono" name="keyEnv" placeholder="DEEPSEEK_API_KEY"></label>
+          <label class="f" style="grid-column:1/-1">Models <small>comma separated; "Fetch" asks the endpoint</small><input class="in mono" name="models" placeholder="deepseek-chat, deepseek-reasoner"></label>
+          <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn" type="reset">Clear</button><button class="btn pri" type="submit">Save and test</button></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ROUTING -->
+    <section class="page" id="v-routing" hidden>
+      <div class="rolecards" id="roleCards"></div>
+      <div class="section">
+        <h2>Task kind to role <span class="hint">"Auto" jobs follow this table</span></h2>
+        <div class="tablewrap"><table class="matrix" id="matrix"></table></div>
+      </div>
+      <div class="section panel">
+        <h2 style="margin:0 0 var(--s4);font-size:var(--f15);font-weight:620">Limits</h2>
+        <form id="limitsForm" class="grid3">
+          <label class="f">Codex credits per day<input class="in mono" type="number" min="0" step="1" name="dailyCreditCap"></label>
+          <label class="f">API spend per day (USD)<input class="in mono" type="number" min="0" step="0.5" name="dailyUsdCap"></label>
+          <label class="f">Squads are planned by<select class="in" name="squadLead"><option value="model">The lead model</option><option value="claude">Claude</option></select></label>
+          <label class="f">Codex workers at once<input class="in mono" type="number" min="1" max="8" name="maxParallel"></label>
+          <label class="f">API workers at once<input class="in mono" type="number" min="1" max="16" name="maxParallelApi"></label>
+          <label class="f">Job time limit (minutes)<input class="in mono" type="number" min="5" name="jobTimeoutMin"></label>
+          <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn pri" type="submit">Save limits</button></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- INSPECTOR -->
+    <section class="page" id="v-inspector" hidden>
+      <div class="section" style="margin-top:0">
+        <h2>Scorecard <span class="hint">per model and task kind, from your own reviews</span><span class="act"><button class="btn" data-cmd="canary">Run the exam now</button></span></h2>
+        <div class="tablewrap"><table><thead><tr><th>Model</th><th>Kind</th><th>Trust</th><th>Jobs</th><th class="hide-sm">Reviewed</th><th>Approved</th><th class="hide-sm">First try</th><th class="hide-sm">Avg score</th><th class="hide-sm">Check fails</th><th class="hide-sm">Spent</th></tr></thead><tbody id="cardRows"></tbody></table></div>
+      </div>
+      <div class="section"><h2>Exams <span class="hint">a small known task with a known answer, run daily per model</span></h2><div class="pcards" id="canaries"></div></div>
+    </section>
+
+    <!-- CHATS -->
+    <section class="page" id="v-chats" hidden>
+      <p class="mute" style="margin:0 0 var(--s4);max-width:70ch">Wingman is off in every Claude chat until you switch it on here or say "use wingman" in that chat. The chat hears about a change with your next message.</p>
+      <div class="row" style="margin-bottom:var(--s3)"><span class="seg" id="chatFilter"><button aria-pressed="true" data-f="all">All</button><button aria-pressed="false" data-f="on">On</button><button aria-pressed="false" data-f="off">Off</button></span><input class="in" id="chatQ" placeholder="Filter chats" style="max-width:280px"></div>
+      <div class="chats" id="chatList"></div>
+    </section>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Job detail"><header><h2 id="dTitle" class="trunc"></h2><div style="flex:1"></div><button class="btn ghost" data-cmd="close" aria-label="Close">Close <kbd class="mono dim">Esc</kbd></button></header><div class="body" id="dBody"></div></aside>
+<div class="palette" id="palette" role="dialog" aria-label="Command palette"><input id="palIn" placeholder="Type a command, a page or a job id" autocomplete="off"><ul id="palList" role="listbox"></ul></div>
+<div class="toast" id="toast" role="status"></div>
+<datalist id="modelRefs"></datalist>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gLead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd08a"/><stop offset="1" stop-color="#ff9a2e"/></linearGradient>
+    <linearGradient id="gWing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8eeaf5"/><stop offset="1" stop-color="#22b4cc"/></linearGradient>
+    <symbol id="logo" viewBox="0 0 256 256"><rect width="256" height="256" rx="58" fill="#13203a"/><rect x="2" y="2" width="252" height="252" rx="56" fill="none" stroke="#9ab8e6" stroke-opacity=".22" stroke-width="4"/><path d="M128 36 168 124 128 106 88 124Z" fill="url(#gLead)"/><path d="M67 118 97 184 67 171 37 184Z" fill="url(#gWing)"/><path d="M189 118 219 184 189 171 159 184Z" fill="url(#gWing)"/><rect x="122" y="128" width="12" height="80" rx="6" fill="#ffb454" opacity=".35"/><rect x="62" y="186" width="10" height="44" rx="5" fill="#4fd6e8" opacity=".3"/><rect x="184" y="186" width="10" height="44" rx="5" fill="#4fd6e8" opacity=".3"/></symbol>
+  </defs>
+</svg>
+
+<script>
+'use strict';
+const TOKEN = '__WINGMAN_TOKEN__';
+const SESSION = 'app';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clock = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+const ago = (ms) => { if (!ms) return ''; const s = (Date.now() - ms) / 1000; return s < 45 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
+const dur = (a, b) => { if (!a) return ''; const s = Math.round(((b || Date.now()) - a) / 1000); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; };
+const money = (j) => { const usd = j.costUnit ? j.costUnit === 'usd' : !/^codex:/.test(j.ref || j.model || ''); const v = usd ? j.usd : j.credits; if (!v && !(j.roundsCount || j.rounds?.length)) return '–'; if (v == null) return usd ? '$–' : '– cr'; return usd ? '$' + (v < 0.01 ? v.toFixed(4) : v.toFixed(3)) : v.toFixed(v < 0.01 ? 4 : 2) + ' cr'; };
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const ROLE_OF = (j) => j.tier === 'lead' || j.tier === 'sol' || j.tier === 'astra' ? 'lead' : j.tier === 'light' || j.tier === 'luna' ? 'light' : 'mid';
+const AIR = ['running', 'checking'], REVIEW = ['done', 'failed-check'], BAD = ['rejected', 'failed-check', 'failed', 'lost'], END = ['approved', 'rejected', 'failed', 'lost', 'cancelled'];
+const STATUS_TXT = { queued: 'Waiting', running: 'Working', checking: 'Checking', done: 'Needs review', 'failed-check': 'Checks failed', approved: 'Approved', rejected: 'Rejected', failed: 'Failed', lost: 'Lost', cancelled: 'Cancelled' };
+const RECIPE_CLI = { 'review-diff': 'review', 'commit-message': 'commit', 'pr-summary': 'pr', changelog: 'changelog', 'write-tests': 'tests', 'security-audit': 'audit', 'explain-ci': 'ci', 'explain-code': 'explain', docs: 'docs' };
+const VIEWS = {
+  deck: ['Deck', 'Your lead AI, its wings and everything in the air'],
+  jobs: ['Jobs', 'Single steps handed to a worker model'],
+  squads: ['Squads', 'One task, planned by the lead and split across the crew'],
+  ask: ['Ask several', 'Independent answers from several models'],
+  git: ['Git & GitHub', 'Chores for workers and quick looks at a repository'],
+  providers: ['Providers', 'Where the models come from'],
+  routing: ['Routing', 'Which model does the important work and which does the rest'],
+  inspector: ['Inspector', 'How much each model can be trusted, per kind of task'],
+  chats: ['Chats', 'Switch Wingman on or off per Claude chat'],
+};
+
+let S = { jobs: [], squads: [], steps: [], alerts: [], canaries: [], card: { rows: [] }, providers: [], cfg: { roles: {}, fallbacks: {}, routing: {}, kinds: [] }, consensus: [] };
+let CHATS = [], PRESETS = {}, view = 'deck', jFilter = 'all', cFilter = 'all', openJob = null, evLog = [], pending = false;
+
+// ---------- api ----------
+async function api(method, p, body) {
+  const r = await fetch(p, { method, cache: 'no-store', headers: { 'x-wingman-token': TOKEN, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+function toast(msg, err) { const el = $('#toast'); el.textContent = msg; el.classList.toggle('err', !!err); el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), err ? 5200 : 2800); }
+const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem('wm.' + k) || ''; localStorage.setItem('wm.' + k, v); } catch { return ''; } };
+
+// ---------- navigation ----------
+function go(v, push = true) {
+  if (!VIEWS[v]) v = 'deck';
+  view = v;
+  for (const id of Object.keys(VIEWS)) $('#v-' + id).hidden = id !== v;
+  for (const a of $$('.nav[data-v]')) { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  $('#title').textContent = VIEWS[v][0]; $('#subtitle').textContent = VIEWS[v][1];
+  document.title = v === 'deck' ? 'Wingman' : VIEWS[v][0] + ' · Wingman';
+  if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  $('#rail').classList.remove('show');
+  $('#main').scrollTop = 0;
+  if (v === 'providers') loadProviders();
+  if (v === 'chats') loadChats();
+  if (v === 'git' && $('#repo').value && !$('#gitOut').dataset.loaded) gitView('status');
+  render();
+}
+window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'deck', false));
+
+// ---------- data ----------
+async function load() {
+  try { S = await (await fetch('/api/state', { cache: 'no-store' })).json(); setLive(true); } catch { setLive(false); }
+  $('#ver').textContent = 'v' + (S.version || '2') + (S.os ? ' on ' + S.os : '');
+  fillStatic(); render();
+}
+function setLive(on) { $('#live').className = 'dot ' + (on ? 'on' : 'bad'); $('#brokerTxt').textContent = on ? 'Broker on port ' + location.port : 'Broker not reachable'; }
+async function loadChats() { try { CHATS = (await (await fetch('/api/chats', { cache: 'no-store' })).json()).chats || []; } catch { /* keep */ } renderChats(); renderCounts(); }
+async function loadProviders() { try { const r = await api('GET', '/api/providers'); S.providers = r.providers; PRESETS = r.presets; } catch (e) { toast(e.message, true); } renderProviders(); fillStatic(); }
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.onopen = () => setLive(true);
+  es.onerror = () => { setLive(false); };
+  es.onmessage = (m) => {
+    const { t, data } = JSON.parse(m.data);
+    if (t === 'job') { const i = S.jobs.findIndex((j) => j.id === data.id); if (i >= 0) S.jobs[i] = data; else S.jobs.unshift(data); if (openJob === data.id) openDrawer(data.id); }
+    else if (t === 'squad') { const i = S.squads.findIndex((s) => s.id === data.id); if (i >= 0) S.squads[i] = data; else S.squads.unshift(data); }
+    else if (t === 'event') { evLog.push(data); if (evLog.length > 600) evLog.shift(); const j = S.jobs.find((x) => x.id === data.id); if (j) j.lastEvent = data; }
+    else if (t === 'step') { S.steps.push(data); if (S.steps.length > 600) S.steps.shift(); }
+    else if (t === 'alert') { S.alerts.push(data); toast(data.text, data.level === 'error'); }
+    else if (t === 'canary') { const i = S.canaries.findIndex((c) => c.id === data.id); if (i >= 0) S.canaries[i] = data; else S.canaries.push(data); }
+    else if (t === 'card') S.card = data;
+    else if (t === 'cfg') { S.cfg = data; fillStatic(); }
+    else if (t === 'providers') { S.providers = data; fillStatic(); }
+    else if (t === 'consensus') { const i = (S.consensus ||= []).findIndex((c) => c.id === data.id); if (i >= 0) S.consensus[i] = data; else S.consensus.push(data); }
+    else if (t === 'chats') { if (view === 'chats') loadChats(); return; }
+    schedule();
+  };
+}
+function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; render(); }); }
+const visibleJobs = () => S.jobs.filter((j) => !j.internal);
+
+// ---------- render ----------
+function render() {
+  renderGauges(); renderCounts();
+  if (view === 'deck') { renderAlerts(); renderFormation(); renderBoard(); renderTimeline(); renderSquads('#deckSquads', true); }
+  if (view === 'jobs') renderJobs();
+  if (view === 'squads') renderSquads('#squadList');
+  if (view === 'ask') renderAsk();
+  if (view === 'routing') renderRouting();
+  if (view === 'inspector') renderInspector();
+  if (view === 'providers') renderProviders();
+}
+function renderGauges() {
+  const c = S.cfg || {};
+  const cr = S.creditsToday || 0, crCap = c.dailyCreditCap || 1, us = S.usdToday || 0, usCap = c.dailyUsdCap || 1;
+  const col = (f) => f > .85 ? 'var(--bad)' : f > .6 ? 'var(--warn)' : 'var(--wing)';
+  $('#gCr').textContent = `${cr.toFixed(2)} / ${c.dailyCreditCap ?? '–'} cr`;
+  $('#gUsd').textContent = `$${us.toFixed(3)} / $${c.dailyUsdCap ?? '–'}`;
+  $('#bCr').style.width = Math.min(100, cr / crCap * 100) + '%'; $('#bCr').style.background = col(cr / crCap);
+  $('#bUsd').style.width = Math.min(100, us / usCap * 100) + '%'; $('#bUsd').style.background = col(us / usCap);
+}
+function renderCounts() {
+  const js = visibleJobs();
+  const air = js.filter((j) => AIR.includes(j.status) || j.status === 'queued').length, rev = js.filter((j) => REVIEW.includes(j.status)).length;
+  $('#nJobs').textContent = rev ? rev + ' to review' : air ? air + '' : '';
+  $('#nSquads').textContent = (S.squads || []).filter((s) => !['done', 'failed', 'cancelled'].includes(s.status)).length || '';
+  $('#nBench').textContent = (S.card?.rows || []).filter((r) => r.status === 'benched').length ? 'benched' : '';
+  $('#nChats').textContent = CHATS.filter((c) => c.on).length || '';
+}
+function renderAlerts() {
+  const al = (S.alerts || []).filter((a) => Date.now() - a.ts < 6 * 3600e3).slice(-3).reverse();
+  $('#alerts').innerHTML = al.map((a) => `<div class="alert ${a.level === 'error' ? 'bad' : ''}"><span>${esc(a.text)}</span><time>${clock(a.ts)}</time></div>`).join('');
+}
+
+// the formation: lead out front, mid and light on its wings; contrails run while that role has a job in the air
+function renderFormation() {
+  const js = visibleJobs(), roles = S.cfg.roles || {};
+  const busy = (r) => js.filter((j) => ROLE_OF(j) === r && AIR.includes(j.status)).length;
+  const today = (r) => js.filter((j) => ROLE_OF(j) === r && Date.now() - j.created < 864e5);
+  const spend = (list) => { const u = list.reduce((a, j) => a + (j.usd || 0), 0), c = list.reduce((a, j) => a + (j.credits || 0), 0); return [c ? c.toFixed(2) + ' cr' : '', u ? '$' + u.toFixed(3) : ''].filter(Boolean).join(' + ') || 'nothing spent'; };
+  const short = (ref) => String(ref || '–').replace(/^codex:/, '');
+  const ship = (x, y, r, w) => {
+    const n = busy(r), g = r === 'lead' ? 'url(#gLead)' : 'url(#gWing)', c = r === 'lead' ? '#ffb454' : '#4fd6e8';
+    return `<g class="ship ${n ? '' : 'idle'}" data-go="routing" transform="translate(${x} ${y})">
+      <line class="contrail" x1="0" y1="${w * .55}" x2="0" y2="${w * 2.6}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>
+      <path class="hull" d="M0 ${-w} ${w * .9} ${w * .9} 0 ${w * .45} ${-w * .9} ${w * .9}Z" fill="${g}"/>
+      <text x="${w * 1.25}" y="-4" fill="#e8edf5" font-size="15" font-weight="620">${r === 'lead' ? 'Lead' : r === 'mid' ? 'Mid' : 'Light'}</text>
+      <text x="${w * 1.25}" y="14" fill="#93a1b8" font-size="12" font-family="Geist Mono, monospace">${esc(short(roles[r]))}</text>
+      ${n ? `<text x="${w * 1.25}" y="31" fill="${c}" font-size="12" font-weight="560">${n} working</text>` : ''}
+    </g>`;
+  };
+  const claudeLead = S.cfg.squadLead === 'claude';
+  $('#formation').innerHTML = `
+    <svg class="sky" viewBox="0 0 560 300" role="img" aria-label="Formation: lead ${esc(roles.lead)}, mid ${esc(roles.mid)}, light ${esc(roles.light)}">
+      <path d="M280 40 L120 190 M280 40 L440 190" stroke="rgba(150,180,230,.12)" stroke-width="1" stroke-dasharray="4 6" fill="none"/>
+      ${ship(250, 70, 'lead', 26)}${ship(90, 200, 'mid', 20)}${ship(410, 200, 'light', 20)}
+    </svg>
+    <div class="roles">
+      ${['lead', 'mid', 'light'].map((r) => { const t = today(r); return `<div class="role ${r}"><span class="tick"></span><div><b>${r === 'lead' ? 'Lead<small>the important jobs</small>' : r === 'mid' ? 'Mid<small>everyday building</small>' : 'Light<small>quick, cheap work</small>'}</b><span class="model">${esc(roles[r] || '–')}</span><span class="sub">${S.cfg.fallbacks?.[r]?.length ? 'then ' + esc(S.cfg.fallbacks[r].join(', ')) + ', ' : ''}${spend(t)} today</span></div><div class="stat"><strong>${t.length}</strong>jobs today</div></div>`; }).join('')}
+    </div>
+    <div class="caption"><span>Squads are planned by <b>${claudeLead ? 'Claude' : 'the lead model'}</b></span><span><b>${S.running || 0}</b> working, <b>${S.queued || 0}</b> waiting</span><span>Providers ready: <b>${(S.providers || []).filter((p) => p.enabled && p.hasKey).map((p) => esc(p.id)).join(', ') || 'none yet'}</b></span><a class="btn ghost" style="margin-left:auto;height:26px" href="#routing">Change the crew</a></div>`;
+  for (const g of $$('#formation .ship')) g.addEventListener('click', () => go('routing'));
+}
+
+function strip(j) {
+  const role = ROLE_OF(j), air = AIR.includes(j.status);
+  const last = j.lastEvent?.text || '';
+  return `<button class="strip ${role === 'lead' ? 'lead' : ''} ${air ? 'flying' : ''}" data-job="${esc(j.id)}">
+    <span class="cs">${esc(j.id)}</span><span class="st st-${esc(j.status)}">${STATUS_TXT[j.status] || esc(j.status)}</span>
+    <span class="tt" title="${esc(j.title)}">${esc(j.title)}</span>
+    <span class="meta"><span>${role}</span><span class="trunc">${esc(j.model)}</span><span>${air ? dur(j.started || j.created) : money(j)}</span></span>
+    ${air && last ? `<span class="meta" style="color:var(--mute);font-family:var(--sans)"><span class="trunc">${esc(last)}</span></span>` : ''}
+  </button>`;
+}
+function renderBoard() {
+  const js = visibleJobs();
+  const lanes = [
+    ['Waiting', js.filter((j) => j.status === 'queued')],
+    ['In the air', js.filter((j) => AIR.includes(j.status))],
+    ['Needs review', js.filter((j) => REVIEW.includes(j.status))],
+    ['Landed today', js.filter((j) => END.includes(j.status) && Date.now() - (j.ended || j.updated || j.created) < 864e5).slice(0, 12)],
+  ];
+  $('#board').innerHTML = lanes.map(([name, list]) => `<div class="lane"><h3>${name}<span>${list.length}</span></h3>${list.length ? list.map(strip).join('') : `<div class="dim" style="font-size:12px;padding:6px 6px 10px">${name === 'In the air' ? 'Nothing flying.' : name === 'Needs review' ? 'Nothing to review.' : name === 'Waiting' ? 'Queue is clear.' : 'No landings yet today.'}</div>`}</div>`).join('');
+}
+function renderTimeline() {
+  const ids = new Set(visibleJobs().map((j) => j.id));
+  const rows = [];
+  for (const s of (S.steps || []).slice(-120)) rows.push({ ts: s.ts, who: s.agent ? 'Subagent' : 'Claude', cls: 'claude', tx: `${s.tool ? String(s.tool).replace(/^mcp__(.+?)__/, '$1 › ') + ': ' : ''}${s.text || s.event || ''}` });
+  for (const e of evLog.filter((e) => ids.has(e.id)).slice(-200)) { const j = S.jobs.find((x) => x.id === e.id); rows.push({ ts: e.ts, who: e.id, cls: j && ROLE_OF(j) === 'lead' ? 'lead' : '', tx: e.text, issue: e.kind === 'error' }); }
+  for (const j of visibleJobs().slice(0, 60)) { rows.push({ ts: j.created, who: j.id, cls: ROLE_OF(j) === 'lead' ? 'lead' : '', tx: `took off: ${j.title}` }); if (j.ended) rows.push({ ts: j.ended, who: j.id, cls: ROLE_OF(j) === 'lead' ? 'lead' : '', tx: `${STATUS_TXT[j.status] || j.status}${j.check && !j.check.ok ? ': ' + j.check.failed.join('; ') : ''}`, issue: j.check && !j.check.ok }); }
+  rows.sort((a, b) => b.ts - a.ts);
+  $('#timeline').innerHTML = rows.length ? rows.slice(0, 120).map((r) => `<div class="ev ${r.issue ? 'issue' : ''}"><time>${clock(r.ts)}</time><span class="who mono ${r.cls}">${esc(r.who)}</span><span class="tx">${esc(r.tx)}</span></div>`).join('') : '<div class="empty" style="border:0"><b>Quiet on the radio</b>Jobs, checks and Claude\'s steps show up here as they happen.</div>';
+}
+function renderSquads(sel, compact) {
+  const list = (S.squads || []).filter((s) => !compact || !['done', 'cancelled'].includes(s.status) || Date.now() - (s.updated || s.created) < 6 * 3600e3);
+  if (!list.length) { $(sel).innerHTML = `<div class="empty"><b>No squads yet</b>${compact ? 'Launch one on the Squads page or with: wingman squad "…"' : 'Describe a task above; the lead splits it across the crew.'}</div>`; return; }
+  $(sel).innerHTML = list.slice(0, compact ? 4 : 40).map((s) => {
+    const js = (s.jobsInfo || []).filter((j) => !j.internal || !compact);
+    return `<div class="panel tight" style="margin-bottom:var(--s3)">
+      <div class="row" style="gap:10px"><b class="trunc" style="flex:1;min-width:0">${esc(s.title)}</b><span class="chip ${s.status === 'done' ? 'ok' : s.status === 'failed' ? 'bad' : 'run'}">${esc(s.status)}</span>${!compact && !['done', 'failed', 'cancelled'].includes(s.status) ? `<button class="btn ghost danger" data-squad-cancel="${esc(s.id)}">Cancel</button>` : ''}</div>
+      <div class="dim mono" style="font-size:11px;margin:4px 0 10px">${esc(s.id)}, planned by ${s.lead === 'claude' ? 'Claude' : 'the lead model'}, ${ago(s.created)}</div>
+      ${s.plan && !compact ? `<p class="mute" style="margin:0 0 10px;font-size:12px">${esc(s.plan)}</p>` : ''}
+      <div style="display:flex;flex-direction:column;gap:6px">${js.map((j) => { const full = S.jobs.find((x) => x.id === j.id) || j; return strip({ ...full, title: full.title || j.title }); }).join('') || '<span class="dim" style="font-size:12px">Planning…</span>'}</div>
+      ${s.forYou?.length ? `<div class="alert" style="margin-top:10px">Kept for Claude (high importance): ${esc(s.forYou.map((t) => t.title).join(', '))}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderJobs() {
+  const js = visibleJobs().filter((j) => jFilter === 'all' || (jFilter === 'live' ? AIR.includes(j.status) || j.status === 'queued' : jFilter === 'review' ? REVIEW.includes(j.status) : BAD.includes(j.status) || (j.check && !j.check.ok)));
+  $('#jobRows').innerHTML = js.length ? js.slice(0, 200).map((j) => `<tr class="click" data-job="${esc(j.id)}">
+    <td class="mono nw">${esc(j.id)}</td><td class="trunc" style="max-width:320px">${esc(j.title)}</td>
+    <td class="hide-sm"><span class="chip ${ROLE_OF(j)}">${ROLE_OF(j)}</span></td><td class="hide-sm mono dim trunc" style="max-width:180px">${esc(j.model)}</td>
+    <td class="nw st-${esc(j.status)}">${STATUS_TXT[j.status] || esc(j.status)}</td>
+    <td class="hide-sm">${j.check ? (j.check.ok ? '<span class="chip ok">passed</span>' : `<span class="chip bad">${j.check.failed.length} failed</span>`) : '<span class="dim">–</span>'}</td>
+    <td class="hide-sm mono nw">${money(j)}</td><td class="hide-sm dim nw">${ago(j.created)}</td></tr>`).join('') : `<tr><td colspan="8"><div class="empty" style="border:0"><b>${jFilter === 'all' ? 'No jobs yet' : 'Nothing here'}</b>${jFilter === 'all' ? 'Send one with the form above, from Claude (wingman_delegate) or from a terminal: wingman run "…"' : 'Try another filter.'}</div></td></tr>`;
+}
+
+async function openDrawer(id) {
+  openJob = id;
+  let r; try { r = await api('GET', '/api/jobs/' + id + '?full=true'); } catch (e) { toast(e.message, true); return; }
+  const j = r.job, res = r.result || {};
+  $('#dTitle').textContent = `${j.id}: ${j.title}`;
+  const rev = REVIEW.includes(j.status);
+  $('#dBody').innerHTML = `
+    <div class="row"><span class="chip ${ROLE_OF(j)}">${ROLE_OF(j)}</span><span class="chip st-${esc(j.status)}">${STATUS_TXT[j.status] || esc(j.status)}</span>${j.audit ? '<span class="chip warn">spot audit</span>' : ''}${j.trust ? `<span class="chip">${esc(j.trust)}</span>` : ''}</div>
+    <dl class="kv"><dt>Model</dt><dd class="mono">${esc(j.ref || j.model)}</dd><dt>Kind</dt><dd>${esc(j.kind)}</dd><dt>Folder</dt><dd class="mono">${esc(j.cwd)}</dd><dt>Can change files</dt><dd>${j.sandbox === 'read-only' ? 'No' : 'Yes'}${j.isolate ? ', in a worktree' : ''}</dd><dt>Time</dt><dd>${dur(j.started || j.created, j.ended)}${j.rounds?.length > 1 ? `, ${j.rounds.length} rounds` : ''}</dd><dt>Cost</dt><dd class="mono">${money(j)}</dd>${j.squad ? `<dt>Squad</dt><dd class="mono">${esc(j.squad)}</dd>` : ''}${res.changed_files?.length ? `<dt>Changed</dt><dd class="mono">${esc(res.changed_files.join(', '))}</dd>` : ''}${res.patch ? `<dt>Patch</dt><dd class="mono">${esc(res.apply_with)}</dd>` : ''}</dl>
+    ${j.check && !j.check.ok ? `<div class="alert bad">Checks failed: ${esc(j.check.failed.join('; '))}</div>` : ''}
+    ${j.check?.warnings?.length ? `<div class="alert">${esc(j.check.warnings.join('; '))}</div>` : ''}
+    ${rev ? `<div class="panel tight"><b style="display:block;margin-bottom:8px">Review</b>
+      <div class="row" style="margin-bottom:8px">${['correct', 'complete', 'followed_brief'].map((k) => `<label class="f" style="flex:1;min-width:110px">${k === 'followed_brief' ? 'Followed the brief' : k[0].toUpperCase() + k.slice(1)}<select class="in" data-score="${k}">${[5, 4, 3, 2, 1].map((n) => `<option>${n}</option>`).join('')}</select></label>`).join('')}</div>
+      <textarea class="in" id="revTxt" placeholder="Why, or what to fix if you send it back" style="min-height:70px"></textarea>
+      ${j.audit || j.status === 'failed-check' ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="audited"> I re-ran the check and read every changed line</label>' : ''}
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn danger" data-review="reject">Reject</button><button class="btn" data-review="revise">Send back</button><button class="btn pri" data-review="approve">Approve</button></div></div>` : ''}
+    ${AIR.includes(j.status) || j.status === 'queued' ? `<div class="row"><button class="btn danger" data-cancel="${esc(j.id)}">Cancel job</button>${j.threadId && j.provider === 'codex' ? `<button class="btn" data-open-thread="${esc(j.id)}">Open in Codex app</button>` : ''}</div>` : ''}
+    <div><b style="display:block;margin-bottom:6px">Brief</b><pre class="out">${esc(j.brief)}</pre></div>
+    ${res.final ? `<div><b style="display:block;margin-bottom:6px">Worker's answer</b><pre class="out">${esc(res.final)}</pre></div>` : ''}
+    ${r.events?.length ? `<div><b style="display:block;margin-bottom:6px">What it did</b><div class="tl" style="max-height:300px">${r.events.slice(-150).map((e) => `<div class="ev ${e.kind === 'error' ? 'issue' : ''}"><time>${clock(e.ts)}</time><span class="who mono">${esc(e.kind)}</span><span class="tx">${esc(e.text)}</span></div>`).join('')}</div></div>` : ''}`;
+  showDrawer(true);
+}
+function showDrawer(on) { $('#drawer').classList.toggle('show', on); $('#scrim').classList.toggle('show', on); if (!on) openJob = null; }
+async function review(verdict) {
+  const scores = Object.fromEntries($$('[data-score]').map((s) => [s.dataset.score, Number(s.value)]));
+  const txt = $('#revTxt').value.trim();
+  if (verdict === 'revise' && !txt) return toast('Say what to fix before sending it back.', true);
+  try { await api('POST', `/api/jobs/${openJob}/review`, { verdict, scores, reason: txt || verdict + 'd in the app', critique: verdict === 'revise' ? txt : undefined, audited: !!$('#audited')?.checked }); toast(verdict === 'approve' ? 'Approved' : verdict === 'reject' ? 'Rejected' : 'Sent back to the worker'); openDrawer(openJob); } catch (e) { toast(e.message, true); }
+}
+
+function renderAsk() {
+  const runs = (S.consensus || []).slice().reverse();
+  $('#askOut').innerHTML = runs.length ? runs.slice(0, 6).map((r) => `<div style="margin-bottom:var(--s5)"><p style="margin:0 0 10px"><b>${esc(r.question)}</b> <span class="dim" style="font-size:12px">${ago(r.ts)}${r.status === 'running' ? ', answering…' : ''}</span></p>
+    <div class="answers">${(r.answers || []).map((a) => `<div class="answer"><header><span class="dot ${a.ok ? 'on' : 'bad'}"></span>${esc(a.model)}<span>${a.seconds ?? ''}s${a.cost != null ? (a.unit === 'usd' ? ', $' + a.cost.toFixed(4) : ', ' + a.cost.toFixed(3) + ' cr') : ''}</span></header><div class="txt">${a.ok ? esc(a.text) : `<span style="color:var(--bad)">${esc(a.error)}</span>`}</div></div>`).join('') || '<div class="dim">Waiting for answers…</div>'}</div></div>`).join('') : '<div class="empty"><b>No questions yet</b>Ask above, or from a terminal: wingman ask "…" --models lead,mid</div>';
+}
+
+// providers
+const initials = (s) => String(s || '?').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase();
+function renderProviders() {
+  const ps = S.providers || [];
+  $('#provCards').innerHTML = ps.map((p) => `<div class="pcard ${p.id === 'codex' ? 'codex' : ''}">
+    <header><span class="mark">${p.id === 'codex' ? 'CX' : initials(p.label || p.id)}</span><div class="trunc"><b>${esc(p.label || p.id)}</b><small class="trunc">${esc(p.id === 'codex' ? (S.codex ? 'Codex CLI found' : 'Codex CLI not installed') : p.baseUrl)}</small></div><span style="margin-left:auto" class="chip ${p.id === 'codex' ? (S.codex ? 'ok' : 'warn') : p.hasKey ? 'ok' : 'warn'}">${p.id === 'codex' ? (S.codex ? 'ready' : 'missing') : p.hasKey ? (p.keySource === 'none needed' ? 'local' : 'key ' + esc(p.keySource)) : 'no key'}</span></header>
+    <div class="models">${(p.models || []).slice(0, 8).map((m) => `<code>${esc(m)}</code>`).join('') || '<span class="dim" style="font-size:12px">No models listed: use Fetch models.</span>'}</div>
+    ${p.lastTest ? `<div style="font-size:12px" class="${p.lastTest.ok ? 'mute' : ''}">${p.lastTest.ok ? `Tested ${ago(p.lastTest.at)}, ${p.lastTest.ms} ms` : `<span style="color:var(--bad)">${esc(p.lastTest.error || 'Test failed')}</span>`}</div>` : ''}
+    <footer>${p.id === 'codex' ? (S.codex ? '<span class="dim" style="font-size:12px">Uses your ChatGPT login (codex login).</span>' : '<span class="dim" style="font-size:12px">Install: npm i -g @openai/codex, then codex login</span>') : `<button class="btn" data-ptest="${esc(p.id)}">Test</button><button class="btn" data-pmodels="${esc(p.id)}">Fetch models</button><button class="btn ghost" data-pedit="${esc(p.id)}">Edit</button><button class="btn ghost danger" data-pdel="${esc(p.id)}">Remove</button>`}</footer>
+  </div>`).join('');
+  const have = new Set(ps.map((p) => p.id));
+  $('#presets').innerHTML = Object.entries(PRESETS).map(([id, p]) => `<button type="button" data-preset="${esc(id)}" aria-pressed="false" ${have.has(id) ? 'title="Already added: edit it"' : ''}>${esc(p.label || id)}${have.has(id) ? ' ✓' : ''}</button>`).join('');
+}
+function fillProvForm(id) {
+  const f = $('#provForm'), p = (S.providers || []).find((x) => x.id === id), pre = PRESETS[id] || {};
+  f.id.value = id === 'custom' ? '' : id; f.label.value = p?.label || pre.label || ''; f.baseUrl.value = p?.baseUrl || pre.baseUrl || '';
+  f.keyEnv.value = p?.keyEnv || pre.keyEnv || ''; f.models.value = (p?.models || pre.models || []).join(', '); f.apiKey.value = '';
+  f.apiKey.placeholder = pre.noKey ? 'not needed for a local server' : p?.hasKey ? 'saved; type to replace' : 'sk-…';
+  f.dataset.preset = PRESETS[id] ? id : 'custom';
+  $$('#presets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === id)));
+  (id === 'custom' ? f.id : f.apiKey).focus();
+}
+
+// routing
+function renderRouting() {
+  const c = S.cfg, refs = modelRefs();
+  const desc = { lead: 'Important, hard or risky work: reviews, features, plans and the final check of a squad.', mid: 'The middle-level bulk: tests, refactors, boilerplate, UI work.', light: 'Quick and cheap: search, summaries, data and docs.' };
+  if (!$('#roleCards').dataset.ready || document.activeElement?.closest('#roleCards') == null) {
+    $('#roleCards').innerHTML = ['lead', 'mid', 'light'].map((r) => `<form class="rolecard ${r}" data-role="${r}"><h3>${r === 'lead' ? 'Lead' : r === 'mid' ? 'Mid' : 'Light'}</h3><p>${desc[r]}</p>
+      <label class="f">Model<input class="in mono" name="model" list="modelRefs" value="${esc(c.roles?.[r] || '')}" required></label>
+      <label class="f">If it fails or hits a limit, try <small>comma separated</small><input class="in mono" name="fallback" value="${esc((c.fallbacks?.[r] || []).join(', '))}" placeholder="openrouter:deepseek/deepseek-chat"></label>
+      <div class="row" style="justify-content:flex-end"><button class="btn ${r === 'lead' ? 'lead' : 'pri'}" type="submit">Save ${r}</button></div></form>`).join('');
+    $('#roleCards').dataset.ready = '1';
+  }
+  const kinds = c.kinds || Object.keys(c.routing || {});
+  $('#matrix').innerHTML = `<thead><tr><th>Kind of task</th><th>Lead</th><th>Mid</th><th>Light</th></tr></thead><tbody>${kinds.map((k) => `<tr><td>${esc(k)}</td>${['lead', 'mid', 'light'].map((r) => `<td class="${r === 'lead' ? 'leadcol' : ''}"><input type="radio" name="k-${esc(k)}" data-kind="${esc(k)}" value="${r}" ${c.routing?.[k] === r ? 'checked' : ''} aria-label="${esc(k)} to ${r}"></td>`).join('')}</tr>`).join('')}</tbody>`;
+  const lf = $('#limitsForm');
+  if (!lf.contains(document.activeElement)) for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'jobTimeoutMin', 'squadLead']) if (lf[k] && c[k] != null) lf[k].value = c[k];
+}
+function modelRefs() {
+  const out = ['lead', 'mid', 'light'];
+  for (const p of S.providers || []) if (p.enabled !== false) for (const m of p.models || []) out.push(`${p.id}:${m}`);
+  return [...new Set(out)];
+}
+function fillStatic() {
+  const dl = modelRefs().map((r) => `<option value="${esc(r)}">`).join('');
+  if ($('#modelRefs').dataset.h !== dl) { $('#modelRefs').innerHTML = dl; $('#modelRefs').dataset.h = dl; }
+  const kinds = S.cfg?.kinds || [];
+  if (kinds.length && $('#jobKind').options.length !== kinds.length) $('#jobKind').innerHTML = kinds.map((k) => `<option ${k === 'other' ? 'selected' : ''}>${esc(k)}</option>`).join('');
+  if (S.recipes && !$('#recipes').dataset.ready) {
+    $('#recipes').innerHTML = S.recipes.map((r) => `<div class="pcard"><header><span class="mark" style="color:${r.role === 'lead' ? 'var(--lead)' : 'var(--wing)'}">${esc(initials(r.label))}</span><div class="trunc"><b>${esc(r.label)}</b><small>${esc(r.role)}${r.write ? ', edits in a worktree' : ', read-only'}</small></div></header><p class="mute" style="margin:0;font-size:12px">${esc(r.about)}</p><footer><button class="btn" data-recipe="${esc(r.id)}">Run</button><span class="dim mono" style="font-size:11px;align-self:center">wingman ${esc(RECIPE_CLI[r.id] || r.id)}</span></footer></div>`).join('');
+    $('#recipes').dataset.ready = '1';
+  }
+  if (S.gitViews && !$('#gitViews').dataset.ready) {
+    const names = Array.isArray(S.gitViews) ? S.gitViews : Object.keys(S.gitViews);
+    $('#gitViews').innerHTML = names.slice(0, 12).map((n) => `<button aria-pressed="false" data-gv="${esc(n)}">${esc(n)}</button>`).join('');
+    $('#gitViews').dataset.ready = '1';
+  }
+}
+
+// inspector
+function renderInspector() {
+  const rows = S.card?.rows || [];
+  const pct = (x) => x == null ? '–' : Math.round(x * 100) + '%';
+  $('#cardRows').innerHTML = rows.length ? rows.map((r) => `<tr><td class="mono">${esc(r.model)}</td><td>${esc(r.kind)}</td><td><span class="chip ${r.status === 'trusted' ? 'ok' : r.status === 'benched' ? 'bad' : r.status === 'watch' ? 'warn' : ''}">${esc(r.status)}</span></td><td class="mono">${r.jobs}</td><td class="hide-sm mono">${r.reviewed}</td><td class="mono">${pct(r.approveRate)}</td><td class="hide-sm mono">${pct(r.firstTryRate)}</td><td class="hide-sm mono">${r.avgScore == null ? '–' : r.avgScore.toFixed(1)}</td><td class="hide-sm mono">${r.checkFails}</td><td class="hide-sm mono">${[r.credits ? r.credits.toFixed(2) + ' cr' : '', r.usd ? '$' + r.usd.toFixed(3) : ''].filter(Boolean).join(' + ') || '–'}</td></tr>`).join('') : '<tr><td colspan="10"><div class="empty" style="border:0"><b>No reviews yet</b>Each review you give a job builds this table. Models earn trust per kind of task.</div></td></tr>';
+  const last = {}; for (const c of S.canaries || []) last[c.model] = c;
+  const list = Object.values(last);
+  $('#canaries').innerHTML = list.length ? list.map((c) => `<div class="pcard"><header><span class="mark" style="color:${c.status === 'passed' ? 'var(--ok)' : c.status === 'failed' ? 'var(--bad)' : 'var(--run)'}">${c.status === 'passed' ? '✓' : c.status === 'failed' ? '✕' : '…'}</span><div class="trunc"><b class="mono" style="font-size:12px">${esc(c.model)}</b><small>${esc(c.status)}, ${ago(c.ts || c.started)}</small></div></header>${c.reason || c.detail ? `<p class="mute" style="margin:0;font-size:12px">${esc(c.reason || c.detail)}</p>` : ''}</div>`).join('') : '<div class="empty"><b>No exams yet</b>Run one to see how a model handles a small known task.</div>';
+}
+
+// chats
+function renderChats() {
+  const q = ($('#chatQ').value || '').toLowerCase();
+  const list = CHATS.filter((c) => (cFilter === 'all' || (cFilter === 'on') === !!c.on) && (!q || (c.title + ' ' + (c.cwd || '')).toLowerCase().includes(q)));
+  $('#chatList').innerHTML = list.length ? list.map((c) => `<div class="chat ${c.on ? 'on' : ''}"><span class="av">${esc((c.title || '#').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1) || '#')}</span><div class="trunc"><b>${esc(c.title)}</b><small>${esc((c.cwd || '').split(/[\\/]/).filter(Boolean).slice(-2).join('/'))}, ${ago(c.last)}</small></div><button class="switch" role="switch" aria-checked="${!!c.on}" aria-label="Wingman in ${esc(c.title)}" data-chat="${esc(c.id)}"></button></div>`).join('') : '<div class="empty" style="border:0"><b>No chats found</b>Claude Code chats from the last 3 days show up here.</div>';
+}
+
+// git
+async function gitView(cmd) {
+  const repo = $('#repo').value.trim(); if (!repo) return toast('Enter a repository folder first.', true);
+  $$('#gitViews button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gv === cmd)));
+  $('#gitOut').textContent = 'Loading…';
+  try {
+    const r = await api('GET', `/api/git?cwd=${encodeURIComponent(repo)}&cmd=${encodeURIComponent(cmd)}`);
+    $('#gitOut').textContent = r.text ?? (Array.isArray(r.json) ? r.json.map((x) => Object.values(x).map((v) => typeof v === 'object' ? JSON.stringify(v) : v).join('   ')).join('\n') : JSON.stringify(r.json, null, 2));
+    $('#gitOut').dataset.loaded = '1';
+  } catch (e) { $('#gitOut').textContent = e.message; }
+}
+async function runRecipe(id) {
+  const repo = $('#repo').value.trim(); if (!repo) { go('git'); return toast('Enter a repository folder first.', true); }
+  try { const r = await api('POST', '/api/recipes/' + id, { cwd: repo, session: SESSION }); toast(`Started ${id} as job ${r.id} on ${r.tier}`); openDrawer(r.id); } catch (e) { toast(e.message, true); }
+}
+
+// ---------- command palette + keyboard ----------
+const CMDS = () => [
+  ...Object.entries(VIEWS).map(([k, v]) => ({ g: '→', t: 'Go to ' + v[0], s: v[1], k: k === 'ask' ? 'G A' : 'G ' + k[0].toUpperCase(), run: () => go(k) })),
+  { g: '+', t: 'New job', s: 'hand a step to a worker', k: 'N', run: () => cmd('new-job') },
+  { g: '+', t: 'Launch a squad', s: 'lead plans, crew builds', k: 'Shift S', run: () => { go('squads'); $('#squadForm').task.focus(); } },
+  { g: '?', t: 'Ask several models', s: 'side-by-side answers', run: () => { go('ask'); $('#askForm').question.focus(); } },
+  { g: '+', t: 'Connect a provider', s: 'OpenAI, DeepSeek, OpenRouter, Ollama, any OpenAI-compatible URL', run: () => { go('providers'); $('#provForm').id.focus(); } },
+  ...(S.recipes || []).map((r) => ({ g: '⎇', t: r.label, s: 'git chore on the open repository', run: () => runRecipe(r.id) })),
+  { g: '✓', t: 'Run the exam now', s: 'canary for the light model', run: () => cmd('canary') },
+  { g: '⌨', t: 'Keyboard shortcuts', k: '?', run: () => cmd('keys') },
+  ...visibleJobs().slice(0, 40).map((j) => ({ g: '▸', t: j.id + '  ' + j.title, s: STATUS_TXT[j.status] || j.status, run: () => openDrawer(j.id) })),
+];
+let palItems = [], palIdx = 0;
+function openPalette() { $('#palette').classList.add('show'); $('#scrim').classList.add('show'); $('#palIn').value = ''; renderPal(); setTimeout(() => $('#palIn').focus(), 10); }
+function closePalette() { $('#palette').classList.remove('show'); if (!$('#drawer').classList.contains('show')) $('#scrim').classList.remove('show'); }
+function renderPal() {
+  const q = $('#palIn').value.toLowerCase().trim();
+  palItems = CMDS().filter((c) => !q || (c.t + ' ' + (c.s || '')).toLowerCase().includes(q)).slice(0, 30);
+  palIdx = Math.min(palIdx, Math.max(0, palItems.length - 1));
+  $('#palList').innerHTML = palItems.map((c, i) => `<li role="option" data-i="${i}" aria-selected="${i === palIdx}"><span class="g">${c.g}</span><span class="trunc">${esc(c.t)}${c.s ? ` <small>${esc(c.s)}</small>` : ''}</span>${c.k ? `<kbd>${c.k}</kbd>` : ''}</li>`).join('') || '<li class="dim">No match</li>';
+}
+function cmd(name) {
+  if (name === 'new-job') { go('jobs'); $('#jobForm').brief.focus(); }
+  else if (name === 'keys') { showKeys(); }
+  else if (name === 'close') { showDrawer(false); closePalette(); }
+  else if (name === 'canary') api('POST', '/api/canary', {}).then((r) => toast('Exam queued for ' + r.queued)).catch((e) => toast(e.message, true));
+}
+function showKeys() {
+  $('#dTitle').textContent = 'Keyboard shortcuts';
+  const mod = IS_MAC ? '⌘' : 'Ctrl';
+  const K = [[mod + ' K', 'Search and commands'], ['N', 'New job'], ['Shift S', 'New squad'], ['/', 'Search'], ['G D', 'Deck'], ['G J', 'Jobs'], ['G S', 'Squads'], ['G A', 'Ask several'], ['G G', 'Git & GitHub'], ['G P', 'Providers'], ['G R', 'Routing'], ['G I', 'Inspector'], ['G C', 'Chats'], ['J / K', 'Next / previous strip'], ['Enter', 'Open the selected strip'], ['A / R / B', 'Approve, reject, send back (in a job)'], [mod + ' Enter', 'Send a form'], ['Esc', 'Close'], ['?', 'This list']];
+  $('#dBody').innerHTML = `<div class="keys">${K.map(([k, d]) => `<div><span>${d}</span><kbd>${k}</kbd></div>`).join('')}</div>
+    <div><b style="display:block;margin:10px 0 6px">From a terminal</b><pre class="out">wingman status            what the crew is doing
+wingman run "brief" -w    one job, wait for it
+wingman squad "task" -w   lead plans, crew builds
+wingman ask "q" --models lead,deepseek:deepseek-reasoner
+wingman review            bug-hunt the current diff
+wingman commit --yes      AI commit message, then commit
+wingman pr --create       PR title + body, opened with gh
+wingman providers add deepseek
+wingman route lead openai:gpt-5.1 --fallback codex:gpt-6.2-sol
+wingman completion bash   shell completion</pre></div>`;
+  openJob = null; showDrawer(true);
+}
+let gPending = 0, selStrip = -1;
+document.addEventListener('keydown', (e) => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement.closest('.palette');
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#palette').classList.contains('show') ? closePalette() : openPalette(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { const f = document.activeElement?.closest('form'); if (f) { e.preventDefault(); f.requestSubmit(); } return; }
+  if ($('#palette').classList.contains('show')) {
+    if (e.key === 'Escape') return closePalette();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); palIdx = (palIdx + (e.key === 'ArrowDown' ? 1 : -1) + palItems.length) % Math.max(1, palItems.length); renderPal(); $('#palList [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); return; }
+    if (e.key === 'Enter') { e.preventDefault(); const c = palItems[palIdx]; closePalette(); c?.run(); return; }
+    return;
+  }
+  if (e.key === 'Escape') { if ($('#drawer').classList.contains('show')) showDrawer(false); else document.activeElement?.blur(); return; }
+  if (typing || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (gPending && Date.now() - gPending < 1200) {
+    const map = { d: 'deck', j: 'jobs', s: 'squads', a: 'ask', g: 'git', p: 'providers', r: 'routing', i: 'inspector', c: 'chats' };
+    gPending = 0; if (map[e.key.toLowerCase()]) { e.preventDefault(); go(map[e.key.toLowerCase()]); } return;
+  }
+  if (e.key === 'g') { gPending = Date.now(); return; }
+  if (e.key === '?') { e.preventDefault(); return showKeys(); }
+  if (e.key === '/') { e.preventDefault(); return openPalette(); }
+  if (e.key === 'n') { e.preventDefault(); return cmd('new-job'); }
+  if (e.key === 'S') { e.preventDefault(); go('squads'); return $('#squadForm').task.focus(); }
+  if ($('#drawer').classList.contains('show') && openJob && $('[data-review]')) {
+    const v = { a: 'approve', r: 'reject', b: 'revise' }[e.key]; if (v) { e.preventDefault(); return review(v); }
+  }
+  if (e.key === 'j' || e.key === 'k') {
+    const strips = $$('#v-' + view + ' [data-job]'); if (!strips.length) return;
+    selStrip = Math.max(0, Math.min(strips.length - 1, selStrip + (e.key === 'j' ? 1 : -1))); strips[selStrip].focus(); e.preventDefault();
+  }
+});
+
+// ---------- events ----------
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('button,[data-job],a,li[data-i]'); if (!t) return;
+  if (t.matches('li[data-i]')) { const c = palItems[Number(t.dataset.i)]; closePalette(); return c?.run(); }
+  if (t.dataset.job) return openDrawer(t.dataset.job);
+  if (t.dataset.cmd) return cmd(t.dataset.cmd);
+  if (t.dataset.review) return review(t.dataset.review);
+  if (t.dataset.cancel) { try { await api('POST', `/api/jobs/${t.dataset.cancel}/cancel`, {}); toast('Cancelled'); } catch (err) { toast(err.message, true); } return; }
+  if (t.dataset.openThread) { try { await api('POST', `/api/jobs/${t.dataset.openThread}/open`, {}); } catch (err) { toast(err.message, true); } return; }
+  if (t.dataset.squadCancel) { try { await api('POST', `/api/squads/${t.dataset.squadCancel}/cancel`, {}); toast('Squad cancelled'); } catch (err) { toast(err.message, true); } return; }
+  if (t.dataset.preset) return fillProvForm(t.dataset.preset);
+  if (t.dataset.pedit) return fillProvForm(t.dataset.pedit);
+  if (t.dataset.ptest) { t.disabled = true; t.textContent = 'Testing…'; try { const r = await api('POST', `/api/providers/${t.dataset.ptest}/test`, {}); toast(r.ok ? `${t.dataset.ptest} works: ${r.chat?.model} answered in ${r.ms} ms` : r.error, !r.ok); } catch (err) { toast(err.message, true); } loadProviders(); return; }
+  if (t.dataset.pmodels) { t.disabled = true; try { const r = await api('GET', `/api/providers/${t.dataset.pmodels}/models`); await api('POST', '/api/providers', { id: t.dataset.pmodels, models: r.models.slice(0, 200) }); toast(`${r.models.length} models found`); } catch (err) { toast(err.message, true); } loadProviders(); return; }
+  if (t.dataset.pdel) { if (!confirm(`Remove ${t.dataset.pdel} and its saved key?`)) return; try { await api('POST', `/api/providers/${t.dataset.pdel}/delete`, {}); toast('Removed'); } catch (err) { toast(err.message, true); } loadProviders(); return; }
+  if (t.dataset.recipe) return runRecipe(t.dataset.recipe);
+  if (t.dataset.gv) return gitView(t.dataset.gv);
+  if (t.dataset.chat) {
+    const c = CHATS.find((x) => x.id === t.dataset.chat); if (!c) return;
+    t.disabled = true;
+    try { await api('POST', '/api/chats/' + encodeURIComponent(c.id), { on: !c.on }); c.on = !c.on; toast(c.on ? 'Wingman is on in that chat' : 'Wingman is off in that chat'); } catch (err) { toast(err.message, true); }
+    t.disabled = false; renderChats(); renderCounts(); return;
+  }
+  if (t.closest('#jobFilter') && t.dataset.f) { jFilter = t.dataset.f; $$('#jobFilter button').forEach((b) => b.setAttribute('aria-pressed', String(b === t))); return renderJobs(); }
+  if (t.closest('#chatFilter') && t.dataset.f) { cFilter = t.dataset.f; $$('#chatFilter button').forEach((b) => b.setAttribute('aria-pressed', String(b === t))); return renderChats(); }
+});
+$('#scrim').addEventListener('click', () => { showDrawer(false); closePalette(); });
+$('#menuBtn').addEventListener('click', () => $('#rail').classList.toggle('show'));
+$('#openPal').addEventListener('click', openPalette);
+$('#palIn').addEventListener('input', () => { palIdx = 0; renderPal(); });
+$('#chatQ').addEventListener('input', renderChats);
+$('#jobTier').addEventListener('change', (e) => { $('#jobModelWrap').hidden = e.target.value !== 'model'; });
+$('#matrix').addEventListener('change', async (e) => {
+  const i = e.target; if (!i.dataset.kind) return;
+  try { const r = await api('POST', '/api/config', { routing: { ...S.cfg.routing, [i.dataset.kind]: i.value } }); S.cfg = r.cfg; toast(`${i.dataset.kind} jobs now go to ${i.value}`); } catch (err) { toast(err.message, true); }
+});
+$('#roleCards').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target, r = f.dataset.role;
+  try { const res = await api('POST', '/api/config', { roles: { ...S.cfg.roles, [r]: f.model.value.trim() }, fallbacks: { ...S.cfg.fallbacks, [r]: f.fallback.value.split(',').map((s) => s.trim()).filter(Boolean) } }); S.cfg = res.cfg; toast(`${r} is now ${res.cfg.roles[r]}`); render(); } catch (err) { toast(err.message, true); }
+});
+$('#limitsForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target, patch = {};
+  for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'jobTimeoutMin']) if (f[k].value !== '') patch[k] = Number(f[k].value);
+  patch.squadLead = f.squadLead.value;
+  try { S.cfg = (await api('POST', '/api/config', patch)).cfg; toast('Limits saved'); } catch (err) { toast(err.message, true); }
+});
+$('#jobForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target;
+  const b = { brief: f.brief.value.trim(), kind: f.kind.value, cwd: f.cwd.value.trim(), title: f.title.value.trim() || undefined, checkCmd: f.checkCmd.value.trim() || undefined, sandbox: f.write.checked ? 'workspace-write' : 'read-only', expectChanges: f.write.checked, isolate: f.isolate.checked, session: SESSION };
+  if (f.tier.value === 'model') b.model = f.model.value.trim(); else b.tier = f.tier.value;
+  remember('cwd', b.cwd);
+  try { const r = await api('POST', '/api/jobs', b); toast(`Job ${r.id} sent to ${r.tier} (${r.model})`); f.brief.value = ''; f.title.value = ''; } catch (err) { toast(err.message, true); }
+});
+$('#squadForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target;
+  remember('cwd', f.cwd.value.trim());
+  try { const s = await api('POST', '/api/squads', { task: f.task.value.trim(), cwd: f.cwd.value.trim(), lead: f.lead.value, verify: f.verify.checked, isolate: f.isolate.checked, session: SESSION }); toast(`Squad ${s.id} launched`); f.task.value = ''; } catch (err) { toast(err.message, true); }
+});
+$('#askForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target, btn = $('#askBtn');
+  const files = f.files.value.split(',').map((s) => s.trim()).filter(Boolean);
+  if (files.length && !f.cwd.value.trim()) return toast('Give the folder the files are in.', true);
+  btn.disabled = true; btn.textContent = 'Asking…';
+  try { const r = await api('POST', '/api/consensus', { question: f.question.value.trim(), models: f.models.value.split(',').map((s) => s.trim()).filter(Boolean), files: files.length ? files : undefined, cwd: f.cwd.value.trim() || undefined, session: SESSION }); const i = (S.consensus ||= []).findIndex((c) => c.id === r.id); if (i >= 0) S.consensus[i] = r; else S.consensus.push(r); renderAsk(); } catch (err) { toast(err.message, true); }
+  btn.disabled = false; btn.textContent = 'Ask';
+});
+$('#provForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target, id = f.id.value.trim().toLowerCase();
+  const b = { id, preset: f.dataset.preset || (PRESETS[id] ? id : 'custom'), label: f.label.value.trim() || undefined, baseUrl: f.baseUrl.value.trim() || undefined, keyEnv: f.keyEnv.value.trim() || undefined, models: f.models.value.split(',').map((s) => s.trim()).filter(Boolean), enabled: true };
+  if (f.apiKey.value.trim()) b.apiKey = f.apiKey.value.trim();
+  try {
+    await api('POST', '/api/providers', b); f.apiKey.value = '';
+    toast(`Saved ${id}. Testing…`);
+    const t = await api('POST', `/api/providers/${id}/test`, {});
+    toast(t.ok ? `${id} works: ${t.chat?.model} answered in ${t.ms} ms` : `Saved, but the test failed: ${t.error}`, !t.ok);
+  } catch (err) { toast(err.message, true); }
+  loadProviders();
+});
+$('#provForm').addEventListener('reset', () => { delete $('#provForm').dataset.preset; $$('#presets button').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
+$('#repoForm').addEventListener('submit', (e) => { e.preventDefault(); remember('repo', $('#repo').value.trim()); gitView('status'); });
+
+// ---------- start ----------
+$('#palKey').textContent = IS_MAC ? '⌘ K' : 'Ctrl K';
+for (const id of ['#jobCwd', '#squadCwd', '#askCwd']) $(id).value = remember('cwd');
+$('#repo').value = remember('repo') || remember('cwd');
+go(location.hash.slice(1) || 'deck', false);
+load().then(() => { connect(); loadChats(); loadProviders(); });
+setInterval(() => { if (view === 'deck') renderBoard(); }, 5000);
+</script>
+</body>
+</html>

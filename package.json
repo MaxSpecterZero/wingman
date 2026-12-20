@@ -1,0 +1,20 @@
+{
+  "name": "wingman-crew",
+  "version": "2.0.0",
+  "description": "Worker AIs under your lead AI: delegate, route by importance, squads, consensus and git chores across Codex and any OpenAI-compatible model (DeepSeek, OpenAI, OpenRouter, Ollama…). MCP server + CLI + dashboard. Zero dependencies.",
+  "type": "module",
+  "bin": { "wingman": "bin/wingman.mjs" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node bin/wingman.mjs start",
+    "app": "node bin/wingman.mjs app",
+    "test": "node test/run-all.mjs"
+  },
+  "files": ["bin", "src", "dashboard", "skill", "mod", "scripts", "install.mjs", "README.md", "LICENSE"],
+  "keywords": ["mcp", "claude-code", "codex", "deepseek", "openai", "ollama", "openrouter", "ai-agents", "multi-agent", "llm-router", "ai-gateway"],
+  "author": "Max Specter",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/MaxSpecterZero/wingman.git" },
+  "homepage": "https://github.com/MaxSpecterZero/wingman#readme",
+  "bugs": "https://github.com/MaxSpecterZero/wingman/issues"
+}

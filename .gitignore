@@ -1,0 +1,27 @@
+# this machine only: never published
+local/
+mod/hooks/data-dir.ts
+.env
+.env.*
+secrets.json
+*.bak-wingman-*
+
+# build output and dependencies
+node_modules/
+app/bin/
+app/obj/
+app/out/
+app/source/bin/
+app/source/obj/
+app/Wingman.exe
+dist/
+
+# test data
+test/.data-*/
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

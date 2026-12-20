@@ -1,0 +1,6 @@
+{
+ "name": "wingman",
+ "version": "2.0.0",
+ "description": "Live Wingman crew pane: worker jobs (Codex or any OpenAI-compatible model), checks, trust levels and spend for this chat",
+ "types": "./types/index.d.ts"
+}

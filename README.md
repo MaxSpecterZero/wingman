@@ -62,7 +62,7 @@ Then check the setup:
 wingman doctor
 ```
 
-**Release downloads** (for those who'd rather not use the one-liners): see [Releases](https://github.com/MaxSpecterZero/wingman/releases) for `Wingman.exe` (the native Windows window), a Windows zip, a macOS app zip and a Linux tarball.
+**Release downloads** (if you'd rather not use the one-liners): [Releases](https://github.com/MaxSpecterZero/wingman/releases/latest) has a package per system. Unpack it somewhere it can stay, then run the installer inside: `Install Wingman.cmd` on Windows (includes `Wingman.exe`, the native window), `Install Wingman.command` on macOS (right-click > Open the first time), `./install` on Linux. You can also run `scripts/install.sh` or `scripts\install.ps1` from a clone: both install from the folder they are in.
 
 ## Connect your models
 

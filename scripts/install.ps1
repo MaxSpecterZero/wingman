@@ -1,11 +1,15 @@
 # Wingman installer for Windows (PowerShell 5.1+).
 #   irm https://raw.githubusercontent.com/MaxSpecterZero/wingman/main/scripts/install.ps1 | iex
+#   or, from an unpacked release or a clone: powershell -ExecutionPolicy Bypass -File scripts\install.ps1 (installs from that folder)
 # Options (env): WINGMAN_HOME (code, default ~\.wingman\app)  WINGMAN_CLIENT (claude | cursor | all …)  WINGMAN_REF (branch/tag)  WINGMAN_NO_EXE=1 (skip the desktop app download)
 $ErrorActionPreference = 'Stop'
 $Repo = 'https://github.com/MaxSpecterZero/wingman'
 $App = if ($env:WINGMAN_HOME) { $env:WINGMAN_HOME } else { Join-Path $HOME '.wingman\app' }
 $Ref = if ($env:WINGMAN_REF) { $env:WINGMAN_REF } else { 'main' }
 $Bin = Join-Path $HOME '.wingman\bin'
+$Here = if ($PSCommandPath) { Split-Path -Parent (Split-Path -Parent $PSCommandPath) } else { $null }
+$Local = [bool]($Here -and (Test-Path (Join-Path $Here 'bin\wingman.mjs')) -and -not $env:WINGMAN_HOME)
+if ($Local) { $App = $Here }
 function Say($m) { Write-Host "▲ $m" -ForegroundColor DarkYellow }
 
 $node = Get-Command node -ErrorAction SilentlyContinue
@@ -13,7 +17,9 @@ if (-not $node) { throw 'Node.js 20+ is needed. Install it from https://nodejs.o
 $major = [int](& node -p "process.versions.node.split('.')[0]")
 if ($major -lt 20) { throw "Node.js $major found; Wingman needs 20 or newer." }
 
-if (Test-Path (Join-Path $App '.git')) {
+if ($Local) {
+  Say "installing from this folder: $App"
+} elseif (Test-Path (Join-Path $App '.git')) {
   Say "updating $App"
   git -C $App fetch --quiet --tags origin; git -C $App checkout --quiet $Ref; git -C $App pull --quiet --ff-only
 } elseif (Get-Command git -ErrorAction SilentlyContinue) {

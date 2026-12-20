@@ -247,6 +247,7 @@ async function main() {
       if (o._[1] === undefined) return console.log(JSON.stringify(s.cfg[o._[0]], null, 2));
       let v = o._[1]; try { v = JSON.parse(v); } catch { /* string */ }
       const r = await api('POST', '/api/config', { [o._[0]]: v });
+      if (r.cfg[o._[0]] === undefined) { console.error(red('✗') + ` ${o._[0]} can't be changed from here. Settings you can change: wingman config. Others: edit ${path.join(DATA_DIR, 'config.json')}`); process.exitCode = 1; return; }
       console.log(green('✓') + ` ${o._[0]} = ${JSON.stringify(r.cfg[o._[0]])}`);
       return;
     }

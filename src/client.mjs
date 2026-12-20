@@ -14,7 +14,8 @@ export async function ensureBroker() {
   if (await health()) return;
   const child = spawn(process.execPath, [path.join(SRC_DIR, 'broker.mjs')], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env } });
   child.unref();
-  for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); if (await health()) return; }
+  // up to 30 s: a cold start on a slow or freshly booted machine (virus scan of node.exe) can take well over 10 s
+  for (let i = 0; i < 120; i++) { await new Promise((r) => setTimeout(r, 250)); if (await health()) return; }
   throw new Error('Wingman broker did not start. Check ' + path.join(DATA_DIR, 'logs', 'broker.log'));
 }
 export const token = () => fs.readFileSync(path.join(DATA_DIR, 'token'), 'utf8').trim();

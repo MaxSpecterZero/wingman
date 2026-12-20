@@ -102,7 +102,7 @@ const WINDOW = 12;
 export function scorecard(jobs, canaries, state, cfg) {
   const pairs = new Map();
   const lastCanary = {};
-  for (const c of canaries) if (c.done && (!lastCanary[c.model] || c.ts > lastCanary[c.model].ts)) lastCanary[c.model] = c;
+  for (const c of canaries) if (c.done && !c.broken && (!lastCanary[c.model] || c.ts > lastCanary[c.model].ts)) lastCanary[c.model] = c;
 
   for (const j of jobs) {
     if (j.role === 'canary' || j.internal || !j.model) continue;

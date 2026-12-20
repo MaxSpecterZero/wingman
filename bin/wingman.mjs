@@ -94,6 +94,8 @@ ${amber('Models')}
   models check                     ask Codex, Claude and each connected API for their newest models now
   models upgrade [--all]           move roles to newer versions found (asks first; --all skips asking)
   models auto on|off               switch to newer versions by itself when they appear
+  effort                           how hard each role thinks (auto = as in your own Codex)
+  effort <lead|mid|light> <level>  auto, low, medium, high, xhigh, max
   route                            show who does what (lead / mid / light + fallbacks + kind → role)
   route <lead|mid|light> <provider:model> [--fallback a,b]
   route kind <kind> <role>         e.g. route kind tests light
@@ -228,6 +230,18 @@ async function main() {
       if (sub === 'models') { const r = await api('GET', `/api/providers/${o._[1]}/models`, null, { timeoutMs: 30e3 }); if (J) return out(r.models, true); console.log(r.models.join('\n')); return; }
       if (sub === 'rm' || sub === 'remove') { await api('POST', `/api/providers/${o._[1]}/delete`, {}); console.log(dim(`removed ${o._[1]} (its saved key too)`)); return; }
       die(`unknown: providers ${sub}`);
+    }
+    case 'effort': {
+      const [role, lvl] = o._;
+      if (role) {
+        if (!lvl) die('usage: wingman effort <lead|mid|light> <auto|low|medium|high|xhigh|max>');
+        await api('POST', '/api/config', { roleEffort: { [role]: lvl } });
+      }
+      const st = await api('GET', '/api/state');
+      const re = st.cfg?.roleEffort || {};
+      if (J) return out(re, true);
+      for (const r of ['lead', 'mid', 'light']) console.log(`${bold(r.padEnd(6))} ${re[r] || 'auto'}${(re[r] || 'auto') === 'auto' ? dim('  (as in your own Codex)') : ''}`);
+      return;
     }
     case 'models': {
       const sub = o._[0];
@@ -369,7 +383,7 @@ async function main() {
       return;
     }
     case 'completion': {
-      const cmds = 'start stop status app open doctor logs providers models route config run squad ask jobs job wait cancel approve reject revise canary review commit pr changelog tests audit ci explain docs git install completion version help';
+      const cmds = 'start stop status app open doctor logs providers models effort route config run squad ask jobs job wait cancel approve reject revise canary review commit pr changelog tests audit ci explain docs git install completion version help';
       const sh = o._[0] || 'bash';
       if (sh === 'bash') console.log(`complete -W "${cmds}" wingman`);
       else if (sh === 'zsh') console.log(`#compdef wingman\n_arguments '1:command:(${cmds})'\ncompdef _wingman wingman 2>/dev/null`);

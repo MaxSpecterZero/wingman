@@ -7,8 +7,8 @@ import { chat } from './providers.mjs';
 import { parseRef, envWithNode } from './config.mjs';
 import { IS_WIN, killTree, treeOpts } from './platform.mjs';
 
-const OUT_CAP = 12000;          // chars of one tool result sent back to the model
-const KEEP_FULL = 6;            // the newest N tool results stay whole; older ones are trimmed to save tokens
+const OUT_CAP = 40000;          // chars of one tool result sent back to the model
+const HISTORY_BUDGET = 400000;  // chars (~100k tokens): older tool results are shortened only past this, like a normal chat compacting
 const GIT_READ = new Set(['status', 'log', 'diff', 'show', 'blame', 'branch', 'ls-files', 'rev-parse', 'shortlog', 'describe', 'tag']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.cache', '.next', 'public', '__pycache__', '.venv', 'venv', 'target']);
 
@@ -136,10 +136,16 @@ function addUsage(acc, u) {
   return o;
 }
 
-/** Old tool results are shortened so long jobs don't resend everything every step. */
+/** The model keeps everything it read; only when the history passes HISTORY_BUDGET are the oldest tool results shortened. */
 function trimHistory(messages) {
-  const toolIdx = messages.map((m, i) => (m.role === 'tool' ? i : -1)).filter((i) => i >= 0);
-  for (const i of toolIdx.slice(0, -KEEP_FULL)) if (messages[i].content.length > 600) messages[i].content = messages[i].content.slice(0, 500) + '\n… [older output trimmed]';
+  let total = messages.reduce((n, m) => n + String(m.content || '').length, 0);
+  if (total <= HISTORY_BUDGET) return;
+  const toolIdx = messages.map((m, i) => (m.role === 'tool' ? i : -1)).filter((i) => i >= 0).slice(0, -4);
+  for (const i of toolIdx) {
+    if (total <= HISTORY_BUDGET) break;
+    const c = messages[i].content;
+    if (c.length > 2000) { messages[i].content = c.slice(0, 1500) + '\n… [older output shortened; read it again if you need it]'; total -= c.length - messages[i].content.length; }
+  }
 }
 
 function extractJson(s) {
@@ -168,7 +174,7 @@ export async function runAgent(opts) {
   const stateFile = opts.stateDir ? path.join(opts.stateDir, `${res.threadId}.messages.json`) : null;
   let schema = null; if (opts.schemaFile) try { schema = JSON.parse(fs.readFileSync(opts.schemaFile, 'utf8')); } catch { /* none */ }
   const sys = [
-    'You are a careful coding worker. Do exactly the task, inside the job folder, then stop.',
+    'You are a careful, expert coding worker. Use everything you know, at full depth, the way you would in a normal chat. Do exactly the task, inside the job folder, then stop.',
     `Job folder: ${roots[0]}${roots.length > 1 ? `; also allowed: ${roots.slice(1).join(', ')}` : ''}. Paths in tools are relative to the job folder.`,
     write ? 'You may change files (write_file, edit_file) and run commands (run). Change only what the task needs, and run the tests the task names.' : 'This job is READ-ONLY: look, do not change anything.',
     'Work in small steps: look first (list_dir, search, read_file), then act. Do not guess file contents.',
@@ -187,12 +193,12 @@ export async function runAgent(opts) {
   let tools = [...READ_TOOLS, ...(write ? WRITE_TOOLS : [])];
   let useTools = true;
   const changes = [];
-  const maxSteps = opts.maxSteps || 60;
+  const maxSteps = opts.maxSteps > 0 ? opts.maxSteps : Infinity; // 0 = no limit (the job timeout still applies)
 
   try {
     for (let step = 0; step < maxSteps; step++) {
       trimHistory(messages);
-      const payload = { model, messages, temperature: 0.2 };
+      const payload = { model, messages }; // the provider's own defaults, as in a normal chat
       if (useTools) { payload.tools = tools; payload.tool_choice = 'auto'; }
       if (provider === 'openrouter') payload.usage = { include: true };
       let r;
@@ -246,11 +252,12 @@ export async function runAgent(opts) {
 }
 
 /** One plain question, no tools (consensus, planning, commit messages). Returns { text, usage, ms }. */
-export async function ask(ref, prompt, { system, json, signal, maxTokens = 4000 } = {}) {
+export async function ask(ref, prompt, { system, json, signal, maxTokens } = {}) {
   const { provider, model } = parseRef(ref);
   const t0 = Date.now();
   const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }];
-  const payload = { model, messages, temperature: 0.2, max_tokens: maxTokens };
+  const payload = { model, messages };
+  if (maxTokens) payload.max_tokens = maxTokens; // otherwise the provider's own limit, so long answers are not cut
   if (json) payload.response_format = { type: 'json_object' };
   const r = await chat(provider, payload, { signal });
   const text = String(r.choices?.[0]?.message?.content || '').trim();

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '2.1.0';
+export const VERSION = '2.2.0';
 export const DATA_DIR = process.env.WINGMAN_DATA || path.join(os.homedir(), '.wingman');
 export const NODE_EXE = process.execPath;
 export const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -41,10 +41,13 @@ const DEFAULTS = {
   bridge: 'app',               // Codex route: 'app' (jobs show in the ChatGPT app) or 'exec' (hidden)
   openCodexApp: 'if-closed',   // 'if-closed' | 'always' | 'never'
   autoNudges: 1,
-  apiMaxSteps: 60,             // tool-loop steps for API workers
+  apiMaxSteps: 0,              // tool-loop steps for API workers (0 = no limit; the job timeout and spend caps still apply)
   apiRetries: 3,               // retries per request (429 / 5xx / network), exponential backoff
   models: { luna: 'gpt-6-luna', terra: 'gpt-6.1-terra', sol: 'gpt-6.2-sol', astra: 'gpt-6.3-astra' },
-  effort: { luna: 'medium', terra: 'medium', sol: 'medium', astra: 'high' },
+  effort: {},                  // optional per-model override, e.g. { "gpt-6-luna": "high" }
+  // reasoning effort per role. 'auto' = exactly what your own Codex uses (model_reasoning_effort in ~/.codex/config.toml,
+  // else the model's own default), so workers think as hard as they do in your normal chats. Lead gets more, never less.
+  roleEffort: { lead: 'high', mid: 'auto', light: 'auto' },
   // who does what: a model ref is "<provider>:<model>" (codex:gpt-6-luna, deepseek:deepseek-chat, ollama:qwen3:8b…)
   roles: { lead: 'codex:gpt-6.2-sol', mid: 'codex:gpt-6-luna', light: 'codex:gpt-6-luna' },
   fallbacks: { lead: [], mid: [], light: [] },   // tried in order when the role's model fails or is benched
@@ -68,8 +71,15 @@ export function loadConfig() {
   const f = CONFIG_F();
   if (!fs.existsSync(f)) fs.writeFileSync(f, JSON.stringify({ port: DEFAULTS.port }, null, 2));
   const user = readUserConfig();
+  // 2.1 and older saved a fixed effort per model family that capped mid and light at "medium": drop it when it is untouched
+  const old = JSON.stringify(user.effort) === '{"luna":"medium","terra":"medium","sol":"medium","astra":"high"}' || user.apiMaxSteps === 60;
+  if (old) {
+    if (JSON.stringify(user.effort) === '{"luna":"medium","terra":"medium","sol":"medium","astra":"high"}') delete user.effort;
+    if (user.apiMaxSteps === 60) delete user.apiMaxSteps;
+    try { fs.writeFileSync(f + '.tmp', JSON.stringify(user, null, 2)); fs.renameSync(f + '.tmp', f); } catch { /* read-only: the in-memory fix still applies */ }
+  }
   const merged = { ...DEFAULTS, ...user };
-  for (const k of ['models', 'effort', 'roles', 'fallbacks', 'routing']) merged[k] = { ...DEFAULTS[k], ...(user[k] || {}) };
+  for (const k of ['models', 'effort', 'roleEffort', 'roles', 'fallbacks', 'routing']) merged[k] = { ...DEFAULTS[k], ...(user[k] || {}) };
   return merged;
 }
 
@@ -77,7 +87,7 @@ export function loadConfig() {
 export function saveConfig(patch) {
   const cur = readUserConfig();
   const next = { ...cur, ...patch };
-  for (const k of ['models', 'effort', 'roles', 'fallbacks', 'routing', 'prices', 'overrides']) if (patch[k]) next[k] = { ...(cur[k] || {}), ...patch[k] };
+  for (const k of ['models', 'effort', 'roleEffort', 'roles', 'fallbacks', 'routing', 'prices', 'overrides']) if (patch[k]) next[k] = { ...(cur[k] || {}), ...patch[k] };
   const tmp = CONFIG_F() + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(next, null, 2));
   fs.renameSync(tmp, CONFIG_F());

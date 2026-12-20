@@ -201,6 +201,10 @@ tr.click{cursor:pointer} tr.click:hover td{background:rgba(30,42,64,.5)}
 .rolecard p{margin:0;color:var(--mute);font-size:var(--f12);min-height:3em}
 .rolecard .fld{display:flex;flex-direction:column;gap:6px;min-width:0}
 .rolecard .lbl{font-size:var(--f12);color:var(--mute);font-weight:500}
+.rolecard .eff{align-items:flex-start}
+.rolecard .eff select{font:inherit;font-size:var(--f12);color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--rule);border-radius:var(--r2);height:32px;padding:0 8px;width:100%;max-width:100%}
+.rolecard .eff select:focus-visible{outline:2px solid var(--wing);outline-offset:1px}
+.rolecard .eff small{color:var(--mute);font-size:var(--f11, 11px)}
 .mpick{display:grid;grid-template-columns:32px minmax(0,1fr) auto 14px;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px 8px 9px;border-radius:var(--r2);border:1px solid var(--rule2);background:var(--sky);color:var(--ink);text-align:left;transition:border-color .12s,background .12s;cursor:pointer}
 .mpick:hover,.mpick[aria-expanded=true]{border-color:var(--wing);background:rgba(79,214,232,.05)}
 .rolecard.lead .mpick:hover,.rolecard.lead .mpick[aria-expanded=true]{border-color:var(--lead);background:rgba(255,180,84,.05)}
@@ -851,6 +855,7 @@ function renderRouting(force) {
     const fbs = c.fallbacks?.[r] || [];
     return `<section class="rolecard ${r}" data-role="${r}"><header><h3>${ROLE_NAME[r]}</h3><span class="chip ${r}">${n} kind${n === 1 ? '' : 's'} of task</span></header><p>${desc[r]}</p>
       <div class="fld"><span class="lbl" id="lbl-${r}">Model</span>${pickBtn(c.roles?.[r], `data-pick="role" data-role="${r}" aria-labelledby="lbl-${r}"`)}${upFor(r, -1).map((u) => `<button type="button" class="upg" aria-label="Switch ${r} to the newer ${esc(refParts(u.to).model)}" data-upg='${esc(JSON.stringify(u))}'>Newer version out: <span class="mono">${esc(refParts(u.to).model)}</span>. Switch to it</button>`).join('')}</div>
+      <div class="fld eff"><label class="lbl" for="eff-${r}">Thinking</label><select id="eff-${r}" data-eff="${r}">${EFFORTS.map(([v, t]) => `<option value="${v}" ${(c.roleEffort?.[r] || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><small>${refParts(c.roles?.[r]).pid === 'codex' ? 'Codex reasoning effort' : 'Claude and gateway models think at their own level'}</small></div>
       <div class="fld"><span class="lbl">If it fails or hits a limit, try in this order</span><div class="fbs">${fbs.map((x, i) => { const p = refParts(x); const iss = refIssue(x); return `<span class="fb${iss ? ' nr' : ''}" title="${esc(x + (iss ? ': ' + iss : ''))}"><i>${i + 1}</i><span class="mk sm mk-${esc(p.pid)}">${esc(markOf(p.pid))}</span><span class="mono">${esc(x)}</span><button type="button" data-fbdel="${r}" data-i="${i}" aria-label="Remove fallback ${esc(x)}">×</button></span>`; }).join('')}<button type="button" class="addfb" data-pick="fallback" data-role="${r}" aria-haspopup="dialog">+ Add fallback</button></div></div></section>`;
   }).join('');
   renderModelNews();
@@ -861,6 +866,7 @@ function renderRouting(force) {
   if (!lf.contains(document.activeElement)) for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'jobTimeoutMin', 'squadLead']) if (lf[k] && c[k] != null) lf[k].value = c[k];
 }
 
+const EFFORTS = [['auto', 'As in your own Codex'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Max']];
 // ---------- model picker ----------
 let CAT = { groups: [] }, PK = null, pickNote = '';
 /** null when the ref can run now, else a short reason (sign in, needs key, off, unknown). */
@@ -1223,6 +1229,11 @@ $('#modelNews').addEventListener('change', async (e) => {
   const t = e.target, k = t.dataset.mn; if (!k) return;
   const patch = k === 'auto' ? { autoUpgrade: t.checked } : { modelCheckHours: Number(t.value) };
   try { S.cfg = (await api('POST', '/api/config', patch)).cfg; await loadCatalog(); toast(k === 'auto' ? (t.checked ? 'Roles will move to newer versions by themselves' : 'Newer versions will be offered, not switched') : t.value === '0' ? 'Model lists are checked only when you ask' : `Model lists are checked every ${t.value} h`); } catch (err) { toast(err.message, true); }
+});
+$('#roleCards').addEventListener('change', async (e) => {
+  const t = e.target.closest('select[data-eff]'); if (!t) return;
+  const r = t.dataset.eff;
+  try { S.cfg = (await api('POST', '/api/config', { roleEffort: { ...(S.cfg.roleEffort || {}), [r]: t.value } })).cfg; toast(`${ROLE_NAME[r]} now thinks at: ${EFFORTS.find((x) => x[0] === t.value)[1]}`, false); } catch (err) { toast(err.message, true); }
 });
 $('#roleCards').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;

@@ -101,8 +101,9 @@ try {
   const calls = fs.readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const c1 = calls.at(-1);
   ok(c1.args.includes('-p') && c1.args.join(' ').includes('--output-format stream-json') && c1.args.includes('--strict-mcp-config'), 'CLI run in print mode with stream-json and no outside MCP servers');
-  ok(c1.args.join(' ').includes('--setting-sources project,local'), "user-level settings and hooks are not loaded in workers");
-  ok(c1.args.join(' ').includes('--tools Read,Grep,Glob') && c1.args.join(' ').includes('--permission-mode default'), 'read-only job gets read tools only');
+  ok(c1.args.join(' ').includes('--setting-sources user,project,local'), "the user's own Claude setup (CLAUDE.md, skills, settings) loads as in a normal chat");
+  ok(c1.args.join(' ').includes('--tools Read,Grep,Glob,WebSearch,WebFetch,Skill,TodoWrite') && c1.args.join(' ').includes('--permission-mode default') && !c1.args.join(' ').includes('Edit'), 'read-only job: read + knowledge tools (web search, skills), no editing');
+  ok(c1.args.join(' ').includes('--allowedTools WebSearch,WebFetch,Skill,TodoWrite') && !/allowedTools [^-]*Bash/.test(c1.args.join(' ')), 'knowledge tools pre-allowed, Bash not allowed in a read-only job');
   ok(c1.claudecode === null && c1.worker === '1', 'worker env: CLAUDECODE removed, WINGMAN_WORKER set');
   ok(fs.realpathSync(c1.cwd) === fs.realpathSync(work), 'runs in the job folder'); // realpath: macOS /var is a link to /private/var
 

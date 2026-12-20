@@ -1,6 +1,6 @@
 {
   "name": "wingman-crew",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Worker AIs under your lead AI: delegate, route by importance, squads, consensus and git chores across Codex and any OpenAI-compatible model (DeepSeek, OpenAI, OpenRouter, Ollama…). MCP server + CLI + dashboard. Zero dependencies.",
   "type": "module",
   "bin": { "wingman": "bin/wingman.mjs" },

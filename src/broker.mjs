@@ -135,6 +135,7 @@ Rules:
 - Long output is cut off. Read one file at a time, find lines first with a search, and read big files in parts. Cut-off output is never a reason to stop: read the missing part again in smaller pieces.
 - "BLOCKED:" is only for a real wall you cannot get around: a file or tool that does not exist, access denied, or a task that contradicts itself. Name the wall exactly. A long, big or tedious task is not a wall.
 - If one part is truly impossible, still deliver every other part, and mark only that part "NOT DONE: <exact reason>". If you are unsure about a result, start that line with "UNSURE:" and say why. Never pretend.
+- Use your full knowledge and every tool you have (web search, your skills and rules files) exactly as you would in a normal chat. These rules only fence WHERE you may change things, never how well you think. Skip any housekeeping your own rules files ask for at the start of a chat (cleaning other folders, reports): this job is the only task.
 - ${shellHint()}
 - Run the project's own check (tests, build) yourself when one exists, and say what it printed.`;
 const REPORT_RULE = `
@@ -253,7 +254,7 @@ function createJob(body) {
   const j = {
     id: newId(), session: body.session || 'unknown', manager: body.manager || null, title: (body.title || body.brief.split('\n')[0]).slice(0, 120),
     role: body.role || `${kind} worker`, kind, tier: route.role, ref: pick.ref, model: pick.key, provider: p.provider,
-    effort: body.effort || cfg.effort[tierKey] || (route.role === 'lead' ? 'high' : 'medium'), sandbox,
+    effort: body.effort || cfg.effort[p.model] || cfg.effort[tierKey] || cfg.roleEffort?.[route.role] || 'auto', sandbox,
     cwd: path.resolve(body.cwd), addDirs: body.addDirs || [], brief: body.brief, schema: body.schema || null,
     protect: body.protect || [], checkCmd: body.checkCmd || null, expectChanges: !!body.expectChanges, maxFiles: body.maxFiles || null,
     trust: pick.trust, status: 'queued', created: Date.now(), rounds: [], notes: [], credits: 0, usd: 0, usage: null,
@@ -557,7 +558,7 @@ function advanceSquadOnce(id) {
       s.pending.splice(i, 1);
       try {
         const j = createJob({ session: s.session, squad: s.id, title: t.title, role: `squad ${IMPORTANCE_ROLE[t.importance]} (${t.importance})`, kind: t.kind, tier: IMPORTANCE_ROLE[t.importance], importance: t.importance,
-          sandbox: t.write ? 'workspace-write' : 'read-only', cwd: s.cwd, brief: t.brief + (s.plan ? `\n\nTeam plan (for context; do only YOUR subtask): ${String(s.plan).slice(0, 1500)}` : ''), checkCmd: t.checkCmd, expectChanges: t.expectChanges, isolate: t.isolate, protect: t.protect });
+          sandbox: t.write ? 'workspace-write' : 'read-only', cwd: s.cwd, brief: t.brief + (s.plan ? `\n\nTeam plan (for context; do only YOUR subtask): ${String(s.plan).slice(0, 12000)}` : ''), checkCmd: t.checkCmd, expectChanges: t.expectChanges, isolate: t.isolate, protect: t.protect });
         s.jobs.push(j.id);
         if (shared) startedWrite = true;
       } catch (e) { s.notes.push(`could not start "${t.title}": ${e.message}`); s.failedToStart = (s.failedToStart || 0) + 1; }
@@ -565,7 +566,7 @@ function advanceSquadOnce(id) {
     const all = s.jobs.map((x) => jobs.get(x)).filter(Boolean);
     if (!s.pending.length && all.every((j) => TERMINAL.has(j.status))) {
       if (s.verify && !s.verifier) {
-        const work = all.filter((j) => !j.internal).map((j) => `## ${j.title} [${j.model}, ${j.status}]\nChanged: ${(j.changed || []).join(', ') || 'nothing'}\nReport: ${(j.final || '').slice(0, 2000)}`).join('\n\n');
+        const work = all.filter((j) => !j.internal).map((j) => `## ${j.title} [${j.model}, ${j.status}]\nChanged: ${(j.changed || []).join(', ') || 'nothing'}\nReport: ${(j.final || '').slice(0, 20000)}`).join('\n\n');
         const vj = createJob({ session: s.session, squad: s.id, internal: true, title: `Verify: ${s.title}`, role: 'squad lead (verifier)', kind: 'review', tier: 'lead', sandbox: 'read-only', cwd: s.cwd,
           brief: `You are the LEAD. Your team finished the subtasks below. Check the real files with your tools: does the combined work do the task, are there conflicts or gaps between the parts? List problems with file and line, or say it is complete.\n\nPlan: ${s.plan}\n\n${work}` });
         s.verifier = vj.id; s.jobs.push(vj.id); s.status = 'verifying';
@@ -607,8 +608,8 @@ async function consensus(body) {
     for (const f of body.files.slice(0, 12)) {
       const abs = path.resolve(body.cwd, f); const rel = path.relative(path.resolve(body.cwd), abs);
       if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
-      try { ctx += `\n\n=== ${rel} ===\n${fs.readFileSync(abs, 'utf8').slice(0, 20000)}`; } catch { /* skip */ }
-      if (ctx.length > 60000) break;
+      try { ctx += `\n\n=== ${rel} ===\n${fs.readFileSync(abs, 'utf8').slice(0, 100000)}`; } catch { /* skip */ }
+      if (ctx.length > 300000) break;
     }
   }
   const prompt = `${q}${ctx ? `\n\nContext files:${ctx}` : ''}\n\nGive your own independent answer: a clear position first, then the reasons, then risks. Be concrete.`;
@@ -628,7 +629,7 @@ async function consensus(body) {
         const r = await runClaude({ prompt, model: parseRef(ref).model, sandbox: 'read-only', cwd: body.cwd && fs.existsSync(body.cwd) ? body.cwd : tmp, timeoutMs: 6 * 60e3, persist: false });
         if (r.exitCode !== 0 || !r.final) throw new Error(r.errors.join(' ').slice(0, 300) || `exit ${r.exitCode}`);
         text = r.final; usage = r.usage;
-      } else ({ text, usage } = await ask(ref, prompt, { maxTokens: 3000 }));
+      } else ({ text, usage } = await ask(ref, prompt));
       const cost = costFor(ref, usage, cfg);
       if (cost.unit === 'credits') run.credits += cost.amount || 0; else run.usd += cost.amount || 0;
       run.answers.push({ model: key, ok: true, text, seconds: Math.round((Date.now() - t0) / 1000), cost: cost.amount, unit: cost.unit });
@@ -670,24 +671,27 @@ async function nextCanary() {
     let ctx = {}; try { ctx = c.setup(dir) || {}; } catch (e) { run.results.push({ id: c.id, ok: false, detail: 'setup failed ' + e.message }); continue; }
     let schemaFile = null;
     if (c.schema) { schemaFile = path.join(base, c.id + '.schema.json'); fs.writeFileSync(schemaFile, JSON.stringify(c.schema)); }
-    const r = await runWorker(ref, { prompt: `${houseRules()}${c.schema ? SCHEMA_RULE : ''}\n\n--- TASK ---\n${c.prompt}\n`, effort: cfg.effort[tierKey] || 'medium', sandbox: c.sandbox, cwd: dir, schemaFile, jobId: `canary-${run.id}-${c.id}`, outFile: path.join(base, c.id + '.last.txt'), timeoutMs: 5 * 60e3, bridge: 'exec' }); // exams stay out of the Codex app's sidebar
+    const r = await runWorker(ref, { prompt: `${houseRules()}${c.schema ? SCHEMA_RULE : ''}\n\n--- TASK ---\n${c.prompt}\n`, effort: cfg.effort[p.model] || cfg.effort[tierKey] || 'auto', sandbox: c.sandbox, cwd: dir, schemaFile, jobId: `canary-${run.id}-${c.id}`, outFile: path.join(base, c.id + '.last.txt'), timeoutMs: 5 * 60e3, bridge: 'exec' }); // exams stay out of the Codex app's sidebar
     let ok = false, detail = '';
     try { [ok, detail] = c.grade(dir, r, ctx); } catch (e) { detail = 'grade error ' + e.message; }
     if (r.exitCode !== 0 || r.timedOut) { ok = false; detail = `run failed (exit ${r.exitCode}${r.timedOut ? ', timeout' : ''}) ${r.errors.join(' ').slice(0, 120)}`; }
     const cost = costFor(ref, r.usage, cfg);
     if (cost.unit === 'credits') run.credits += cost.amount || 0; else run.usd += cost.amount || 0;
-    run.results.push({ id: c.id, ok, detail: String(detail || '').slice(0, 160), seconds: Math.round(r.ms / 1000), cost: cost.amount, unit: cost.unit });
+    run.results.push({ id: c.id, ok, detail: String(detail || '').slice(0, 160), seconds: Math.round(r.ms / 1000), cost: cost.amount, unit: cost.unit, ranModel: !!r.usage || !!r.final });
     push('canary', run);
     if (r.errors.some((e) => LIMIT_RE.test(e))) { run.results.push({ id: 'aborted', ok: false, detail: 'usage limit hit' }); break; }
   }
   const pass = run.results.filter((x) => x.ok).length;
   run.score = `${pass}/${CANARIES.length}`;
-  const prev = canaries.filter((c) => c.model === key && c.done && c.id !== run.id).map((c) => parseInt(c.score));
+  const prev = canaries.filter((c) => c.model === key && c.done && !c.broken && c.id !== run.id).map((c) => parseInt(c.score));
   run.baseline = prev.length ? Math.max(...prev.slice(-5)) : null;
   run.passed = pass >= CANARIES.length - 1 && (run.baseline == null || pass >= run.baseline - 1);
+  // the model never got to answer any exam (Codex itself failed: bad path, update, sign-in): no verdict on the model
+  run.broken = !pass && run.results.every((x) => x.id === 'aborted' || !x.ranModel);
   run.done = true;
   fs.writeFileSync(`${base}.json`, JSON.stringify(run, null, 1));
-  if (!run.passed) alert('bad', `Canary exam FAILED for ${key}: ${run.score} (baseline ${run.baseline ?? 'n/a'}). It is benched until it passes again. Failed: ${run.results.filter((x) => !x.ok).map((x) => x.id).join(', ')}`);
+  if (run.broken) alert('bad', `Canary exam could not run for ${key}: the worker app failed before the model answered (${run.results.find((x) => !x.ok)?.detail || 'no detail'}). The model is NOT benched; fix the setup (wingman doctor).`);
+  else if (!run.passed) alert('bad', `Canary exam FAILED for ${key}: ${run.score} (baseline ${run.baseline ?? 'n/a'}). It is benched until it passes again. Failed: ${run.results.filter((x) => !x.ok).map((x) => x.id).join(', ')}`);
   else {
     const benched = card().rows.filter((r) => r.model === key && r.status === 'benched');
     for (const b of benched) state.resets[b.key] = Date.now();
@@ -726,7 +730,7 @@ function sessions() {
 }
 
 // ---------------- settings the dashboard may change ----------------
-const CFG_KEYS = ['roles', 'fallbacks', 'routing', 'squadLead', 'prices', 'dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'bridge', 'openCodexApp', 'autoNudges', 'canaryDaily', 'jobTimeoutMin', 'apiMaxSteps', 'models', 'effort', 'modelCheckHours', 'autoUpgrade'];
+const CFG_KEYS = ['roles', 'fallbacks', 'routing', 'squadLead', 'prices', 'dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'bridge', 'openCodexApp', 'autoNudges', 'canaryDaily', 'jobTimeoutMin', 'apiMaxSteps', 'models', 'effort', 'roleEffort', 'modelCheckHours', 'autoUpgrade'];
 function updateConfig(b) {
   const patch = {};
   for (const k of CFG_KEYS) if (b[k] !== undefined) patch[k] = b[k];
@@ -734,6 +738,7 @@ function updateConfig(b) {
   if (patch.fallbacks) for (const [r, v] of Object.entries(patch.fallbacks)) { if (!ROLES.includes(r) || !Array.isArray(v)) throw httpErr(400, 'fallbacks: { lead|mid|light: [refs] }'); patch.fallbacks[r] = [...new Set(v.map((x) => checkRef(x, r + ' fallback')))].filter((x) => x !== (patch.roles?.[r] || cfg.roles[r])).slice(0, 5); }
   if (patch.routing) for (const [k, v] of Object.entries(patch.routing)) if (!KINDS.includes(k) || !ROLES.includes(v)) throw httpErr(400, `routing: ${k} → ${v} (kinds: ${KINDS.join(', ')}; roles: ${ROLES.join(', ')})`);
   if (patch.autoUpgrade !== undefined) patch.autoUpgrade = patch.autoUpgrade === true || patch.autoUpgrade === 'true';
+  if (patch.roleEffort) { const okE = ['auto', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']; for (const [k, v] of Object.entries(patch.roleEffort)) if (!['lead', 'mid', 'light'].includes(k) || !okE.includes(v)) throw httpErr(400, `roleEffort: ${k} = ${v} is not a role and level (${okE.join(', ')})`); }
   for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'autoNudges', 'jobTimeoutMin', 'apiMaxSteps', 'modelCheckHours']) if (patch[k] !== undefined && !(Number(patch[k]) >= 0)) throw httpErr(400, `${k} must be a number ≥ 0`); else if (patch[k] !== undefined) patch[k] = Number(patch[k]);
   saveConfig(patch);
   cfg = loadConfig();
@@ -814,7 +819,7 @@ async function runDiscovery(why) {
   return discoverySummary();
 }
 function publicCfg() {
-  return { maxParallelClaude: cfg.maxParallelClaude ?? 2, dailyCreditCap: cfg.dailyCreditCap, dailyUsdCap: cfg.dailyUsdCap, maxParallel: cfg.maxParallel, maxParallelApi: cfg.maxParallelApi, models: cfg.models, effort: cfg.effort, bridge: cfg.bridge, openCodexApp: cfg.openCodexApp, autoNudges: cfg.autoNudges,
+  return { maxParallelClaude: cfg.maxParallelClaude ?? 2, dailyCreditCap: cfg.dailyCreditCap, dailyUsdCap: cfg.dailyUsdCap, maxParallel: cfg.maxParallel, maxParallelApi: cfg.maxParallelApi, models: cfg.models, effort: cfg.effort, roleEffort: cfg.roleEffort, bridge: cfg.bridge, openCodexApp: cfg.openCodexApp, autoNudges: cfg.autoNudges,
     roles: cfg.roles, fallbacks: cfg.fallbacks, routing: cfg.routing, squadLead: cfg.squadLead, prices: cfg.prices, kinds: KINDS, canaryDaily: cfg.canaryDaily, jobTimeoutMin: cfg.jobTimeoutMin, apiMaxSteps: cfg.apiMaxSteps, modelCheckHours: cfg.modelCheckHours ?? 12, autoUpgrade: !!cfg.autoUpgrade };
 }
 

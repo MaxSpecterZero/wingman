@@ -44,6 +44,12 @@ try {
   ok(k.code === 0 && JSON.parse(cli('route', '--json').out).routing.docs === 'mid', 'route kind docs mid moves a task kind');
   const cfg = cli('config', 'jobTimeoutMin', '12');
   ok(cfg.code === 0 && JSON.parse(cli('config', 'jobTimeoutMin').out) === 12, 'config <key> <value> saves and reads back');
+  const e0 = JSON.parse(cli('effort', '--json').out);
+  ok(e0.lead === 'high' && e0.mid === 'auto' && e0.light === 'auto', 'effort: lead high, mid and light as in your own Codex');
+  const e1 = cli('effort', 'light', 'xhigh');
+  ok(e1.code === 0 && /light\s+xhigh/.test(e1.out), 'effort light xhigh saves');
+  ok(cli('effort', 'light', 'turbo').code !== 0, 'an unknown effort level is refused');
+  ok(cli('effort', 'boss', 'high').code !== 0, 'an unknown role is refused');
   const p = cli('providers', 'list', '--json');
   const plist = JSON.parse(p.out);
   ok(Array.isArray(plist) && plist.some((x) => x.id === 'codex'), 'providers list --json includes the Codex login');

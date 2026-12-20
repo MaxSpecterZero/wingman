@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+if (process.env.WINGMAN_WORKER) process.exit(0); // a Wingman worker's own Claude run is not a chat to record
 const DATA = process.env.WINGMAN_DATA || path.join(os.homedir(), '.wingman');
 const CHATS = path.join(DATA, 'chats.json');
 if (!fs.existsSync(CHATS)) process.exit(0);

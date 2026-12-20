@@ -117,6 +117,19 @@ wingman route kind tests light                                 # move a task kin
 
 A job can also name its role (`--tier lead`) or an exact model (`--model groq:llama-3.3-70b`).
 
+### Workers at full ability
+
+Mid and light workers are not cut-down versions of a model. Every worker thinks, searches and uses its skills the way that model does in your own chats:
+
+- **Thinking.** Each role has a thinking level, set on the role card or with `wingman effort <role> <level>`. Mid and light default to `auto`: the reasoning effort your own Codex uses (`model_reasoning_effort` in `~/.codex/config.toml`, else the model's own default). Lead defaults to `high`. Levels: `auto`, `low`, `medium`, `high`, `xhigh`, `max`.
+- **Knowledge.** Codex workers keep web search, multi-agent, goals and image generation. Claude Code workers load your own Claude setup (CLAUDE.md, skills, plugins, settings) and get WebSearch, WebFetch, Skill and TodoWrite in every job. API workers use the provider's own temperature and output limits, have no step cap, and keep everything they read until the history passes about 100k tokens.
+- **What stays off** is only what acts outside the job folder: driving your browser or desktop (browser use, computer use), your connected apps, plugins and MCP connectors (mail, accounts, publishing), and offers to install tools. The sandbox still fences where a worker may write.
+
+```sh
+wingman effort                 # lead high · mid auto · light auto
+wingman effort light xhigh     # make light workers think harder
+```
+
 ## Use it
 
 From your agent: say *"use wingman"* in a chat. Wingman is **off by default in every chat** and stays off until you ask; *"wingman off"* stops it. The agent then delegates with the MCP tools, waits, and reviews every result.
@@ -177,7 +190,7 @@ Pages: **Deck** (the formation and live flight strips), **Jobs**, **Squads**, **
 1. **Automatic checks on every job:** it finished and answered without giving up; the schema matches; the changes it claims are the changes on disk (silent changes are flagged); read-only stayed read-only; protected paths are untouched; the diff size is sane; your `check_cmd` passes.
 2. **The lead reviews every result** with approve, revise or reject and 1–5 scores against what it would have produced itself. *Revise* sends the critique back to the same worker conversation.
 3. **Spot audits:** new and watch-level pairs are audited on every job, trusted pairs 1 in 8 at random. An audited approval must say what was verified.
-4. **Canary exam:** six small machine-graded tasks on each model's first job of the day, scored against that model's own history, so silent downgrades and bad days get caught.
+4. **Canary exam:** six small machine-graded tasks on each model's first job of the day, scored against that model's own history, so silent downgrades and bad days get caught. An exam the worker app could not run at all (a Codex update, a sign-in problem) raises an alert but does not bench the model.
 5. **Scorecard per model × task kind:**
 
    | Level | Rule | Effect |
@@ -213,6 +226,9 @@ Settings live in `config.json` in the data folder (`~/.wingman`, or `WINGMAN_DAT
 | `autoUpgrade` | `false` | switch roles to newer versions of their models by themselves |
 | `dailyCreditCap` / `dailyUsdCap` | 25 / 5 | stop new jobs for the day at this estimated spend |
 | `prices` | `{}` | USD per million tokens, e.g. `{"deepseek:deepseek-chat": {"in": 0.28, "out": 0.42}}` |
+| `roleEffort` | lead `high`, mid and light `auto` | thinking level per role (`auto` = as in your own Codex) |
+| `effort` | `{}` | thinking level for one model, e.g. `{"gpt-6-luna": "high"}`; wins over `roleEffort` |
+| `apiMaxSteps` | 0 | tool steps per API job (`0` = no limit; the job timeout and spend caps still apply) |
 | `jobTimeoutMin` | 15 | per job |
 | `idleMin` | 20 | the broker stops itself after this many quiet minutes |
 | `canaryDaily` | `true` | daily exam per model |
@@ -223,7 +239,8 @@ Settings live in `config.json` in the data folder (`~/.wingman`, or `WINGMAN_DAT
 
 - Everything listens on `127.0.0.1` only. Requests need the per-run token; a host check blocks DNS-rebinding.
 - API keys are stored in `secrets.json` (file mode 600 on macOS and Linux) and never leave the broker: not to the dashboard, not to the MCP tools, not to the workers.
-- Workers run in the folder you give them. API workers get a small tool set (list, read, search, read-only git; write and run only in write jobs) that cannot leave that folder. Write jobs in git repos can run in a throwaway worktree and come back as a patch.
+- Workers run in the folder you give them. API workers get a tool set (list, read, search, read-only git; write and run only in write jobs) that cannot leave that folder. Write jobs in git repos can run in a throwaway worktree and come back as a patch.
+- Workers never drive your browser or desktop and never get your connected apps or MCP connectors, so they cannot send, post or publish anything. Web search and fetch are read-only.
 - Wingman sends your prompts only to the providers you set up. It has no telemetry. Checking for new models only asks those same providers for their model lists.
 
 ## Develop

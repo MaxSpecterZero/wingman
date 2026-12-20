@@ -22,6 +22,9 @@ ok(gate(card, 'gpt-6-luna', 'feature').allowed, 'gate allows unseen kind');
 // canary fail benches the model for all kinds
 card = scorecard(jobs, [{ model: 'gpt-6-luna', done: true, passed: false, ts: t++, score: '3/6' }], {}, cfg);
 ok(st('search') === 'benched' && !gate(card, 'gpt-6-luna', 'feature').allowed, 'failed canary benches every kind, even unseen ones');
+// a canary that could not run (the worker app failed before the model answered) is no verdict
+card = scorecard(jobs, [{ model: 'gpt-6-luna', done: true, passed: false, broken: true, ts: t++, score: '0/6' }], {}, cfg);
+ok(gate(card, 'gpt-6-luna', 'feature').allowed && st('search') !== 'benched', 'a canary that could not run does not bench the model');
 // canary pass after -> reset -> probation
 const resets = { 'gpt-6-luna:tests': t++ };
 card = scorecard(jobs, [{ model: 'gpt-6-luna', done: true, passed: false, ts: 1 }, { model: 'gpt-6-luna', done: true, passed: true, ts: t++ }], { resets }, cfg);

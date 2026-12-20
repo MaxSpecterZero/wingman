@@ -81,8 +81,9 @@ function workerEnv() {
   return env;
 }
 
-const READ_TOOLS = ['Read', 'Grep', 'Glob'];
-const WRITE_TOOLS = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'TodoWrite'];
+// Knowledge tools (web search and fetch, skills, to-do lists) in every job, like a normal Claude Code chat.
+const READ_TOOLS = ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch', 'Skill', 'TodoWrite'];
+const WRITE_TOOLS = [...READ_TOOLS, 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash'];
 const short = (v, n = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 function toolLine(name, i = {}) {
   if (name === 'Bash') return short(i.command, 300);
@@ -98,11 +99,13 @@ export function runClaude(opts) {
   const res = { exitCode: null, threadId: opts.resumeThread || null, final: '', usage: null, items: [], errors: [], stderr: '', timedOut: false, cancelled: false, ms: 0, pid: null, bridge: 'claude' };
   let exe; try { exe = findClaude(); } catch (e) { res.errors.push(e.message); res.exitCode = -1; return Promise.resolve(res); }
   const tools = write ? WRITE_TOOLS : READ_TOOLS;
-  // --setting-sources project,local: the user's own hooks, plugins and MCP servers stay out of worker runs
+  // Your own Claude setup loads as usual (CLAUDE.md, skills, plugins, settings). --strict-mcp-config with no config:
+  // your MCP connectors (mail, accounts, publishing…) stay out, because workers never act outside the job folder.
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', opts.model || 'sonnet',
-    '--strict-mcp-config', '--setting-sources', 'project,local', '--tools', tools.join(','),
+    '--strict-mcp-config', '--setting-sources', 'user,project,local', '--tools', tools.join(','),
     '--permission-mode', write ? 'acceptEdits' : 'default'];
-  if (write) args.push('--allowedTools', 'Bash');
+  // headless runs cannot answer a permission prompt: pre-allow the knowledge tools (and Bash in write jobs)
+  args.push('--allowedTools', ['WebSearch', 'WebFetch', 'Skill', 'TodoWrite', ...(write ? ['Bash'] : [])].join(','));
   for (const d of opts.addDirs || []) args.push('--add-dir', d);
   if (opts.schemaFile) try { args.push('--json-schema', fs.readFileSync(opts.schemaFile, 'utf8')); } catch { /* no schema */ }
   if (opts.resumeThread) args.push('--resume', opts.resumeThread);

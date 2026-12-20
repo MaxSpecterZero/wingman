@@ -86,9 +86,15 @@ export const killTree = kill;
 // Route "exec": plain `codex exec` (threads are tagged "exec" and the app hides them). Used for canary exams and
 // as the automatic fallback when the app-server cannot start.
 
-// Codex features a worker must never get: they reach outside the job folder (browser, computer use, connectors…).
-const LOCKED_FEATURES = ['plugins', 'apps', 'browser_use', 'browser_use_external', 'computer_use', 'in_app_browser',
-  'image_generation', 'multi_agent', 'goals', 'tool_suggest'];
+// Workers think, search and use their skills exactly as in your own Codex chats. Only features that act OUTSIDE the
+// job folder stay off: driving your browser or desktop, your connected apps and plugins, and offers to install tools.
+export const LOCKED_FEATURES = ['plugins', 'apps', 'browser_use', 'browser_use_external', 'browser_use_full_cdp_access', 'computer_use', 'in_app_browser', 'tool_suggest'];
+
+/** 'auto' (or nothing) = the effort your own Codex uses: model_reasoning_effort in config.toml, else the model's default. */
+export function resolveEffort(effort) {
+  if (effort && effort !== 'auto') return effort;
+  try { return fs.readFileSync(path.join(codexHome(), 'config.toml'), 'utf8').match(/^model_reasoning_effort\s*=\s*"(\w+)"/m)?.[1] || null; } catch { return null; }
+}
 
 function codexHome() { return process.env.CODEX_HOME || path.join(os.homedir(), '.codex'); }
 /** MCP servers the user set up for their own Codex chats: switched off for workers. */
@@ -112,7 +118,6 @@ async function startAppServer(exe, opts) {
   const port = await freePort();
   const args = ['app-server', '--listen', `ws://127.0.0.1:${port}`,
     '-c', `sandbox_mode="${opts.sandbox}"`, '-c', 'approval_policy="never"', '-c', 'windows.sandbox="unelevated"',
-    '-c', 'web_search="disabled"',
     ...userMcpServers().flatMap((n) => ['-c', `mcp_servers.${n}.enabled=false`]),
     ...LOCKED_FEATURES.flatMap((f) => ['--disable', f])];
   if (opts.sandbox === 'workspace-write' && opts.addDirs?.length) args.push('-c', `sandbox_workspace_write.writable_roots=${JSON.stringify(opts.addDirs)}`);
@@ -135,7 +140,16 @@ async function startAppServer(exe, opts) {
  * opts: { prompt, model, effort, sandbox, cwd, addDirs[], schemaFile, resumeThread, timeoutMs, outFile, onEvent(evt), onStart(handle), bridge: 'app'|'exec' }
  * resolves { exitCode, threadId, final, usage, items[], errors[], stderr, timedOut, cancelled, ms, bridge, bridgeNote }
  */
+/** Codex 26.12+ refuses paths that pass through a junction or symlink ("path contains a reparse point"),
+ * e.g. a data folder moved to another drive. Hand it the real path of every file and folder. */
+export function realPath(p) {
+  if (!p) return p;
+  try { return fs.realpathSync.native(p); } catch { /* not there yet: resolve its folder */ }
+  try { return path.join(fs.realpathSync.native(path.dirname(p)), path.basename(p)); } catch { return p; }
+}
+
 export async function runCodex(opts) {
+  opts = { ...opts, cwd: realPath(opts.cwd), outFile: realPath(opts.outFile), schemaFile: realPath(opts.schemaFile), addDirs: (opts.addDirs || []).map(realPath) };
   if ((opts.bridge || 'app') === 'app') {
     let srv;
     try { srv = await startAppServer(findCodex(), opts); }
@@ -155,14 +169,16 @@ export async function runCodex(opts) {
 
 function runOnce(opts, srv) {
   const exe = findCodex();
+  const eff = resolveEffort(opts.effort);
+  const effortArgs = eff ? ['-c', `model_reasoning_effort="${eff}"`] : [];
   let args;
   if (srv) {
     // sandbox, folder, approvals and tools are set on the server; --remote takes only prompt, model, effort and output options
-    const common = ['--remote', srv.url, '--json', '-m', opts.model, '-c', `model_reasoning_effort="${opts.effort || 'medium'}"`, '-o', opts.outFile];
+    const common = ['--remote', srv.url, '--json', '-m', opts.model, ...effortArgs, '-o', opts.outFile];
     args = opts.resumeThread ? ['exec', 'resume', opts.resumeThread, ...common, '-'] : ['exec', ...common, ...(opts.schemaFile ? ['--output-schema', opts.schemaFile] : []), '-'];
   } else {
     const common = ['--json', '--skip-git-repo-check', '--ignore-user-config',
-      '-c', `model_reasoning_effort="${opts.effort || 'medium'}"`,
+      ...effortArgs,
       '-c', 'approval_policy="never"',
       '-c', 'windows.sandbox="unelevated"',
       '-m', opts.model, '-o', opts.outFile];
@@ -207,6 +223,8 @@ function runOnce(opts, srv) {
       clearTimeout(timer);
       res.exitCode = code; res.ms = Date.now() - started;
       try { const f = fs.readFileSync(opts.outFile, 'utf8').trim(); if (f) res.final = f; } catch { /* use streamed */ }
+      // a failed run with no error event: keep Codex's own last words so the job shows why
+      if (code !== 0 && !res.errors.length && !res.cancelled && !res.timedOut) { const tail = res.stderr.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(' | ').slice(0, 600); res.errors.push(tail || `codex exited ${code} with no message`); }
       resolve(res);
     });
     child.on('error', (e) => { clearTimeout(timer); res.errors.push(String(e)); res.exitCode = -1; resolve(res); });

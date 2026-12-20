@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '2.0.1';
+export const VERSION = '2.1.0';
 export const DATA_DIR = process.env.WINGMAN_DATA || path.join(os.homedir(), '.wingman');
 export const NODE_EXE = process.execPath;
 export const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +36,8 @@ const DEFAULTS = {
   keepDays: 14,
   idleMin: 20,                 // the broker stops itself after this many quiet minutes
   canaryDaily: true,           // run the canary exam on first use of a model each day
+  modelCheckHours: 12,         // ask Codex, Claude and every connected API for their newest models this often (0 = only by hand)
+  autoUpgrade: false,          // true: switch roles to a newer version of the same model family as soon as one appears
   bridge: 'app',               // Codex route: 'app' (jobs show in the ChatGPT app) or 'exec' (hidden)
   openCodexApp: 'if-closed',   // 'if-closed' | 'always' | 'never'
   autoNudges: 1,

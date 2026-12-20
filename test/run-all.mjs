@@ -16,6 +16,8 @@ const TESTS = [
   { file: 't8-switch.mjs', about: 'per-chat on/off switch' },
   { file: 't9-providers.mjs', about: 'OpenAI-compatible providers, roles, fallbacks, squads, consensus, recipes (mock endpoint)' },
   { file: 't10-cli.mjs', about: 'CLI, completions and platform helpers' },
+  { file: 't11-models.mjs', about: 'model picker catalogue, role checks, Claude Code worker (fake CLI)' },
+  { file: 't12-discover.mjs', about: 'newest-model discovery, upgrades, auto-upgrade (fake Codex cache + gateway)' },
   { file: 't1-runner.mjs', about: 'Codex runner', live: true },
   { file: 't2-broker.mjs', about: 'broker with real Codex jobs', live: true },
   { file: 't4-canary.mjs', about: 'canary exam on a real model', live: true },

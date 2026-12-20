@@ -193,10 +193,84 @@ tr.click{cursor:pointer} tr.click:hover td{background:rgba(30,42,64,.5)}
 
 /* ---------- routing ---------- */
 .rolecards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
-.rolecard{padding:var(--s4);border-radius:var(--r3);border:1px solid var(--rule);background:rgba(15,22,36,.75);display:flex;flex-direction:column;gap:var(--s3);border-top:3px solid var(--wing)}
+.rolecard{padding:var(--s4);border-radius:var(--r3);border:1px solid var(--rule);background:rgba(15,22,36,.75);display:flex;flex-direction:column;gap:var(--s3);border-top:3px solid var(--wing);min-width:0}
 .rolecard.lead{border-top-color:var(--lead)}
+.rolecard header{display:flex;align-items:center;gap:var(--s2)}
+.rolecard header .chip{margin-left:auto}
 .rolecard h3{margin:0;font-size:var(--f15);font-weight:620}
-.rolecard p{margin:0;color:var(--mute);font-size:var(--f12)}
+.rolecard p{margin:0;color:var(--mute);font-size:var(--f12);min-height:3em}
+.rolecard .fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rolecard .lbl{font-size:var(--f12);color:var(--mute);font-weight:500}
+.mpick{display:grid;grid-template-columns:32px minmax(0,1fr) auto 14px;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px 8px 9px;border-radius:var(--r2);border:1px solid var(--rule2);background:var(--sky);color:var(--ink);text-align:left;transition:border-color .12s,background .12s;cursor:pointer}
+.mpick:hover,.mpick[aria-expanded=true]{border-color:var(--wing);background:rgba(79,214,232,.05)}
+.rolecard.lead .mpick:hover,.rolecard.lead .mpick[aria-expanded=true]{border-color:var(--lead);background:rgba(255,180,84,.05)}
+.mpick .mt{min-width:0}
+.mpick .mt b{display:block;font-size:var(--f13);font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpick .mt small{display:block;color:var(--mute);font-size:var(--f11);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpick>svg{width:14px;height:14px;color:var(--dim)}
+.mpick.compact{min-height:38px;padding:2px 10px 2px 5px;grid-template-columns:26px minmax(0,1fr) auto 14px}
+.mpick.compact .mk{width:26px;height:26px;border-radius:6px}
+.mk{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font:700 10.5px var(--mono);letter-spacing:.03em;background:var(--raise);color:var(--mute);flex:none}
+.mk-codex{color:var(--wing);background:var(--wing-soft)}
+.mk-claude{color:#d9b8ff;background:rgba(217,184,255,.12)}
+.mk.sm{width:20px;height:20px;border-radius:5px;font-size:8.5px}
+.fbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.fb{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 2px 0 4px;border-radius:8px;background:var(--panel2);border:1px solid var(--rule);font-size:var(--f12);max-width:100%;min-width:0}
+.fb.nr{border-color:rgba(255,196,77,.45);border-style:dashed}
+.fb i{font:600 10px var(--mono);color:var(--dim);font-style:normal;padding-left:2px}
+.fb .mono{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fb button{border:0;background:none;color:var(--dim);width:24px;height:24px;border-radius:6px;font-size:15px;line-height:1;flex:none;cursor:pointer}
+.fb button:hover{background:var(--hover);color:var(--bad)}
+.addfb{height:30px;padding:0 10px;border:1px dashed var(--rule2);border-radius:8px;background:none;color:var(--mute);font-size:var(--f12);cursor:pointer}
+.addfb:hover{color:var(--ink);border-color:var(--wing)}
+.mpop{position:fixed;z-index:32;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--rule2);border-radius:var(--r3);box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden}
+.mpop[hidden]{display:none}
+.mpop>header{display:flex;align-items:center;gap:8px;padding:12px 12px 0 16px}
+.mpop>header b{font-weight:600;font-size:var(--f13)}
+.mpop>header .btn{margin-left:auto;height:26px;padding:0 8px}
+.mpsearch{display:flex;align-items:center;gap:8px;margin:10px 12px;padding:0 10px;height:38px;border:1px solid var(--rule2);border-radius:var(--r2);background:var(--sky);color:var(--dim)}
+.mpsearch:focus-within{border-color:var(--wing);box-shadow:0 0 0 3px var(--wing-soft)}
+.mpsearch svg{width:15px;height:15px;flex:none}
+.mpsearch input{flex:1;border:0;background:none;outline:none;height:100%;font-size:var(--f13);min-width:0;color:var(--ink)}
+.mplist{flex:1;overflow:auto;padding:0 8px 8px;min-height:120px;overscroll-behavior:contain}
+.mpg{padding:6px 0;border-top:1px solid var(--rule)} .mpg:first-child{border-top:0}
+.mph{display:flex;align-items:center;gap:10px;padding:6px 8px}
+.mph .mt{flex:1;min-width:0} .mph b{display:block;font-weight:580;font-size:var(--f13)} .mph small{display:block;color:var(--dim);font-size:var(--f11);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpo{display:flex;align-items:baseline;gap:10px;padding:7px 10px 7px 50px;border-radius:var(--r1);cursor:pointer;font-size:var(--f12);min-width:0}
+.mpo .mono{white-space:nowrap}
+.mpo small{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mpo .cur{margin-left:auto;color:var(--ok);font-size:var(--f11);white-space:nowrap}
+.mpo:hover{background:var(--hover)}
+.mpo[aria-selected=true]{background:var(--raise)}
+.mpo.typed{padding-left:10px}
+.mpg.add .mpo,.mpg.nokey .mpo,.mpg.off .mpo,.mpg.missing .mpo{color:var(--mute)}
+.why{margin:0 0 4px;padding:0 10px 0 50px;color:var(--dim);font-size:var(--f11)}
+.lnk{border:0;background:none;padding:0;color:var(--wing);font-size:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.mpmore{display:block;width:100%;margin:8px 0 2px;padding:10px 12px;border:1px dashed var(--rule2);border-radius:var(--r2);background:none;color:var(--mute);font-size:var(--f12);text-align:left;line-height:1.45;cursor:pointer}
+.mpmore:hover{color:var(--ink);border-color:var(--wing)}
+.mpop>footer{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--rule);background:rgba(10,15,26,.5);flex-wrap:wrap}
+.mpform{display:flex;flex-direction:column;gap:12px;padding:4px 8px 8px}
+.mpform .two{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.mpform .note{margin:0;color:var(--dim);font-size:var(--f11)}
+.mpop.form .mpsearch,.mpop.form>footer{display:none}
+.mpop.form .mplist{padding-top:8px}
+.mpop.sheet{left:0!important;right:0;bottom:0!important;top:auto!important;width:auto!important;max-height:86vh!important;border-radius:var(--r3) var(--r3) 0 0;border-bottom:0}
+@media (prefers-reduced-motion:no-preference){.mpop:not([hidden]){animation:mpin .14s var(--ease)}}
+@keyframes mpin{from{opacity:0;transform:translateY(-4px)}}
+.newb{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:9px;background:var(--wing-soft);color:var(--wing);font:600 10.5px var(--sans);letter-spacing:.02em;white-space:nowrap}
+.mnews{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 18px;align-items:center;margin-bottom:var(--s3);padding:14px 16px;border:1px solid var(--rule);border-radius:var(--r3);background:var(--panel)}
+.mnews .st b{font-weight:580;font-size:var(--f13)} .mnews .st p{margin:3px 0 0;color:var(--dim);font-size:var(--f11);line-height:1.5}
+.mnews .st .err{color:var(--warn)}
+.mnews .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.mnews .ctl select{height:30px;padding:0 8px;font-size:var(--f12)}
+.mnews .ups{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}
+.mnews.has{border-color:rgba(79,214,232,.4);background:linear-gradient(180deg,rgba(79,214,232,.07),transparent 70%),var(--panel)}
+.upr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:var(--r2);background:var(--sky);font-size:var(--f12)}
+.upr .mono{color:var(--ink)} .upr .arrow{color:var(--dim)} .upr .btn{margin-left:auto;height:28px}
+.upg{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:7px 10px;border:1px dashed rgba(79,214,232,.45);border-radius:var(--r2);background:none;color:var(--mute);font-size:var(--f11);text-align:left;cursor:pointer}
+.upg:hover{color:var(--ink);border-style:solid}
+.upg .mono{color:var(--wing)}
+@media (max-width:640px){.mnews{grid-template-columns:1fr}.mnews .ctl{justify-content:flex-start}}
 .matrix td,.matrix th{text-align:center}
 .matrix td:first-child,.matrix th:first-child{text-align:left}
 .matrix input{accent-color:var(--wing);width:16px;height:16px;cursor:pointer}
@@ -332,7 +406,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
         <form id="jobForm" class="grid2" style="align-items:start">
           <label class="f" style="grid-column:1/-1">Brief<textarea class="in" name="brief" required placeholder="In src/utils/date.js add a formatRelative(ms) helper that returns '3 min ago' style strings, with tests in test/date.test.js. Done when npm test passes."></textarea></label>
           <label class="f">Who does it<select class="in" name="tier" id="jobTier"><option value="auto">Auto (by kind)</option><option value="lead">Lead</option><option value="mid">Mid</option><option value="light">Light</option><option value="model">A specific model…</option></select></label>
-          <label class="f" id="jobModelWrap" hidden>Model<input class="in mono" name="model" list="modelRefs" placeholder="deepseek:deepseek-chat"></label>
+          <div class="f" id="jobModelWrap" hidden><span>Model</span><input type="hidden" name="model"><span id="jobModelBtn"></span></div>
           <label class="f">Kind<select class="in" name="kind" id="jobKind"></select></label>
           <label class="f" style="grid-column:1/-1">Working folder<small>absolute path on this machine</small><input class="in mono" name="cwd" id="jobCwd" required placeholder="/home/you/project"></label>
           <label class="f">Check command <small>optional, runs after the worker</small><input class="in mono" name="checkCmd" placeholder="npm test"></label>
@@ -378,7 +452,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
         <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">Each model answers on its own, without seeing the others. Good for design choices, risky changes and second opinions.</p>
         <form id="askForm" class="grid2" style="align-items:start">
           <label class="f" style="grid-column:1/-1">Question<textarea class="in" name="question" required placeholder="Should this service keep sessions in Redis or in signed cookies? We run 3 instances behind a load balancer."></textarea></label>
-          <label class="f">Models <small>roles or provider:model, comma separated</small><input class="in mono" name="models" list="modelRefs" value="lead,mid"></label>
+          <div class="f"><span>Models <small>roles or provider:model, comma separated</small></span><div class="row" style="flex-wrap:nowrap;gap:6px"><input class="in mono" name="models" list="modelRefs" value="lead,mid" aria-label="Models" style="flex:1;min-width:0"><button type="button" class="btn" id="askAddModel" aria-haspopup="dialog">Add model</button></div></div>
           <label class="f">Files to include <small>optional, relative to the folder</small><input class="in mono" name="files" placeholder="src/session.js, docs/arch.md"></label>
           <label class="f" style="grid-column:1/-1">Folder <small>needed only with files</small><input class="in mono" name="cwd" id="askCwd" placeholder="/home/you/project"></label>
           <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn pri" type="submit" id="askBtn">Ask</button></div>
@@ -426,6 +500,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
 
     <!-- ROUTING -->
     <section class="page" id="v-routing" hidden>
+      <div class="mnews" id="modelNews" aria-live="polite"></div>
       <div class="rolecards" id="roleCards"></div>
       <div class="section">
         <h2>Task kind to role <span class="hint">"Auto" jobs follow this table</span></h2>
@@ -439,6 +514,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
           <label class="f">Squads are planned by<select class="in" name="squadLead"><option value="model">The lead model</option><option value="claude">Claude</option></select></label>
           <label class="f">Codex workers at once<input class="in mono" type="number" min="1" max="8" name="maxParallel"></label>
           <label class="f">API workers at once<input class="in mono" type="number" min="1" max="16" name="maxParallelApi"></label>
+          <label class="f">Claude Code workers at once<input class="in mono" type="number" min="1" max="8" name="maxParallelClaude"></label>
           <label class="f">Job time limit (minutes)<input class="in mono" type="number" min="5" name="jobTimeoutMin"></label>
           <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn pri" type="submit">Save limits</button></div>
         </form>
@@ -468,6 +544,12 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
 <div class="palette" id="palette" role="dialog" aria-label="Command palette"><input id="palIn" placeholder="Type a command, a page or a job id" autocomplete="off"><ul id="palList" role="listbox"></ul></div>
 <div class="toast" id="toast" role="status"></div>
 <datalist id="modelRefs"></datalist>
+<div class="mpop" id="mpop" role="dialog" aria-labelledby="mpTitle" hidden>
+  <header><b id="mpTitle">Pick a model</b><button type="button" class="btn ghost" data-mp="close" aria-label="Close">Esc</button></header>
+  <div class="mpsearch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="mpQ" placeholder="Search, or type provider:model" autocomplete="off" spellcheck="false" aria-controls="mpList" aria-label="Search models"></div>
+  <div class="mplist" id="mpList" role="listbox" aria-label="Models"></div>
+  <footer><button type="button" class="btn" data-mp="gateway">Add a custom gateway</button><a class="btn ghost" href="#providers" data-mp="close">Manage providers</a><button type="button" class="btn ghost" data-mp="refresh" style="margin-left:auto" title="Ask Codex, Claude and every connected API for their newest models">Check for new models</button></footer>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -559,7 +641,8 @@ function connect() {
     else if (t === 'canary') { const i = S.canaries.findIndex((c) => c.id === data.id); if (i >= 0) S.canaries[i] = data; else S.canaries.push(data); }
     else if (t === 'card') S.card = data;
     else if (t === 'cfg') { S.cfg = data; fillStatic(); }
-    else if (t === 'providers') { S.providers = data; fillStatic(); }
+    else if (t === 'providers') { S.providers = data; fillStatic(); if (CAT.groups.length) loadCatalog(); }
+    else if (t === 'models') { if (CAT.groups.length) { CAT.discovery = data; loadCatalog(); } }
     else if (t === 'consensus') { const i = (S.consensus ||= []).findIndex((c) => c.id === data.id); if (i >= 0) S.consensus[i] = data; else S.consensus.push(data); }
     else if (t === 'chats') { if (view === 'chats') loadChats(); return; }
     schedule();
@@ -723,6 +806,18 @@ function renderAsk() {
 
 // providers
 const initials = (s) => String(s || '?').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase();
+// the Claude Code CLI runs workers on the user's Claude subscription (or its own API key), like Codex does for ChatGPT
+function claudeCard() {
+  const c = S.claude || {}, ok = c.installed && c.loggedIn !== false;
+  const st = !c.installed ? ['warn', 'missing'] : c.loggedIn === false ? ['warn', 'sign in'] : ['ok', c.loggedIn ? 'ready' : 'found'];
+  const g = CAT.groups.find((x) => x.id === 'claude');
+  const models = (g?.models || []).map((m) => m.id);
+  return `<div class="pcard claude">
+    <header><span class="mark" style="color:#d9b8ff">CC</span><div class="trunc"><b>Claude Code</b><small class="trunc">${esc(!c.installed ? 'Claude Code CLI not installed' : 'Claude Code CLI found' + (c.loggedIn && c.method && c.method !== 'none' ? ', ' + c.method : ''))}</small></div><span style="margin-left:auto" class="chip ${st[0]}">${st[1]}</span></header>
+    <div class="models">${models.length ? models.slice(0, 8).map((m) => `<code>${esc(m)}</code>`).join('') : '<code>opus</code><code>sonnet</code><code>haiku</code>'}</div>
+    <footer><span class="dim" style="font-size:12px">${!c.installed ? 'Install: npm i -g @anthropic-ai/claude-code, then claude auth login' : ok ? 'Pick claude:sonnet or claude:opus on the Routing page.' : 'Run <code>claude auth login</code> in a terminal, then pick a Claude model on Routing.'}</span></footer>
+  </div>`;
+}
 function renderProviders() {
   const ps = S.providers || [];
   $('#provCards').innerHTML = ps.map((p) => `<div class="pcard ${p.id === 'codex' ? 'codex' : ''}">
@@ -730,7 +825,7 @@ function renderProviders() {
     <div class="models">${(p.models || []).slice(0, 8).map((m) => `<code>${esc(m)}</code>`).join('') || '<span class="dim" style="font-size:12px">No models listed: use Fetch models.</span>'}</div>
     ${p.lastTest ? `<div style="font-size:12px" class="${p.lastTest.ok ? 'mute' : ''}">${p.lastTest.ok ? `Tested ${ago(p.lastTest.at)}, ${p.lastTest.ms} ms` : `<span style="color:var(--bad)">${esc(p.lastTest.error || 'Test failed')}</span>`}</div>` : ''}
     <footer>${p.id === 'codex' ? (S.codex ? '<span class="dim" style="font-size:12px">Uses your ChatGPT login (codex login).</span>' : '<span class="dim" style="font-size:12px">Install: npm i -g @openai/codex, then codex login</span>') : `<button class="btn" data-ptest="${esc(p.id)}">Test</button><button class="btn" data-pmodels="${esc(p.id)}">Fetch models</button><button class="btn ghost" data-pedit="${esc(p.id)}">Edit</button><button class="btn ghost danger" data-pdel="${esc(p.id)}">Remove</button>`}</footer>
-  </div>`).join('');
+  </div>`).join('') + claudeCard();
   const have = new Set(ps.map((p) => p.id));
   $('#presets').innerHTML = Object.entries(PRESETS).map(([id, p]) => `<button type="button" data-preset="${esc(id)}" aria-pressed="false" ${have.has(id) ? 'title="Already added: edit it"' : ''}>${esc(p.label || id)}${have.has(id) ? ' ✓' : ''}</button>`).join('');
 }
@@ -745,23 +840,215 @@ function fillProvForm(id) {
 }
 
 // routing
-function renderRouting() {
-  const c = S.cfg, refs = modelRefs();
+const ROLE_NAME = { lead: 'Lead', mid: 'Mid', light: 'Light' };
+function renderRouting(force) {
+  const c = S.cfg; if (!c) return;
+  if (!CAT.groups.length && !CAT.loading) loadCatalog();
   const desc = { lead: 'Important, hard or risky work: reviews, features, plans and the final check of a squad.', mid: 'The middle-level bulk: tests, refactors, boilerplate, UI work.', light: 'Quick and cheap: search, summaries, data and docs.' };
-  if (!$('#roleCards').dataset.ready || document.activeElement?.closest('#roleCards') == null) {
-    $('#roleCards').innerHTML = ['lead', 'mid', 'light'].map((r) => `<form class="rolecard ${r}" data-role="${r}"><h3>${r === 'lead' ? 'Lead' : r === 'mid' ? 'Mid' : 'Light'}</h3><p>${desc[r]}</p>
-      <label class="f">Model<input class="in mono" name="model" list="modelRefs" value="${esc(c.roles?.[r] || '')}" required></label>
-      <label class="f">If it fails or hits a limit, try <small>comma separated</small><input class="in mono" name="fallback" value="${esc((c.fallbacks?.[r] || []).join(', '))}" placeholder="openrouter:deepseek/deepseek-chat"></label>
-      <div class="row" style="justify-content:flex-end"><button class="btn ${r === 'lead' ? 'lead' : 'pri'}" type="submit">Save ${r}</button></div></form>`).join('');
-    $('#roleCards').dataset.ready = '1';
-  }
   const kinds = c.kinds || Object.keys(c.routing || {});
+  const html = ['lead', 'mid', 'light'].map((r) => {
+    const n = kinds.filter((k) => c.routing?.[k] === r).length;
+    const fbs = c.fallbacks?.[r] || [];
+    return `<section class="rolecard ${r}" data-role="${r}"><header><h3>${ROLE_NAME[r]}</h3><span class="chip ${r}">${n} kind${n === 1 ? '' : 's'} of task</span></header><p>${desc[r]}</p>
+      <div class="fld"><span class="lbl" id="lbl-${r}">Model</span>${pickBtn(c.roles?.[r], `data-pick="role" data-role="${r}" aria-labelledby="lbl-${r}"`)}${upFor(r, -1).map((u) => `<button type="button" class="upg" aria-label="Switch ${r} to the newer ${esc(refParts(u.to).model)}" data-upg='${esc(JSON.stringify(u))}'>Newer version out: <span class="mono">${esc(refParts(u.to).model)}</span>. Switch to it</button>`).join('')}</div>
+      <div class="fld"><span class="lbl">If it fails or hits a limit, try in this order</span><div class="fbs">${fbs.map((x, i) => { const p = refParts(x); const iss = refIssue(x); return `<span class="fb${iss ? ' nr' : ''}" title="${esc(x + (iss ? ': ' + iss : ''))}"><i>${i + 1}</i><span class="mk sm mk-${esc(p.pid)}">${esc(markOf(p.pid))}</span><span class="mono">${esc(x)}</span><button type="button" data-fbdel="${r}" data-i="${i}" aria-label="Remove fallback ${esc(x)}">×</button></span>`; }).join('')}<button type="button" class="addfb" data-pick="fallback" data-role="${r}" aria-haspopup="dialog">+ Add fallback</button></div></div></section>`;
+  }).join('');
+  renderModelNews();
+  const rc = $('#roleCards');
+  if ((force || rc.dataset.h !== html) && !(PK && rc.contains(PK.anchor))) { rc.innerHTML = html; rc.dataset.h = html; }
   $('#matrix').innerHTML = `<thead><tr><th>Kind of task</th><th>Lead</th><th>Mid</th><th>Light</th></tr></thead><tbody>${kinds.map((k) => `<tr><td>${esc(k)}</td>${['lead', 'mid', 'light'].map((r) => `<td class="${r === 'lead' ? 'leadcol' : ''}"><input type="radio" name="k-${esc(k)}" data-kind="${esc(k)}" value="${r}" ${c.routing?.[k] === r ? 'checked' : ''} aria-label="${esc(k)} to ${r}"></td>`).join('')}</tr>`).join('')}</tbody>`;
   const lf = $('#limitsForm');
-  if (!lf.contains(document.activeElement)) for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'jobTimeoutMin', 'squadLead']) if (lf[k] && c[k] != null) lf[k].value = c[k];
+  if (!lf.contains(document.activeElement)) for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'jobTimeoutMin', 'squadLead']) if (lf[k] && c[k] != null) lf[k].value = c[k];
+}
+
+// ---------- model picker ----------
+let CAT = { groups: [] }, PK = null, pickNote = '';
+/** null when the ref can run now, else a short reason (sign in, needs key, off, unknown). */
+function refIssue(ref) {
+  if (!CAT.groups.length) return null;
+  const { pid } = refParts(ref), g = CAT.groups.find((x) => x.id === pid && x.kind !== 'preset');
+  if (!g) return CAT.groups.some((x) => x.id === pid) ? 'Not connected yet' : 'Unknown provider';
+  return g.state === 'ready' ? null : g.why || (PSTATE[g.state] || [])[1] || g.state;
+}
+const PSTATE = { ready: ['ok', 'Ready'], signin: ['warn', 'Sign in'], nokey: ['warn', 'Needs key'], off: ['', 'Off'], missing: ['warn', 'Not installed'], add: ['', 'Connect'] };
+const markOf = (id, label) => ({ codex: 'CX', claude: 'CC' })[id] || initials(label || CAT.groups.find((g) => g.id === id)?.label || id);
+function refParts(ref) { const s = String(ref || ''); const i = s.indexOf(':'); return i > 0 && !/^gpt-[\w.-]+$/.test(s) ? { pid: s.slice(0, i), model: s.slice(i + 1) } : { pid: 'codex', model: s }; }
+const upFor = (role, index) => (CAT.discovery?.upgrades || []).filter((u) => u.role === role && (index == null || u.index === index));
+const SRC_NAME = { codex: 'Codex', claude: 'Claude Code' };
+function renderModelNews() {
+  const el = $('#modelNews'); if (!el) return;
+  const d = CAT.discovery;
+  if (!d) { el.innerHTML = '<div class="st"><b>Model updates</b><p>Loading the model lists…</p></div>'; return; }
+  const srcs = Object.entries(d.sources || {}).map(([id, v]) => {
+    const name = SRC_NAME[id] || CAT.groups.find((g) => g.id === id)?.label || id;
+    return v.ok ? `${esc(name)} ${id === 'claude' && /aliases/.test(v.from || '') ? '(always newest)' : v.count}` : `<span class="err" title="${esc(v.error || '')}">${esc(name)}: no list</span>`;
+  }).join(', ');
+  const when = d.running ? 'Checking now…' : d.checkedAt ? 'Checked ' + ago(Date.parse(d.checkedAt)) : 'Not checked yet';
+  const every = d.everyHours ?? 12;
+  const ups = d.upgrades || [];
+  const where = (u) => `${ROLE_NAME[u.role]}${u.index >= 0 ? ' fallback ' + (u.index + 1) : ''}`;
+  el.classList.toggle('has', ups.length > 0);
+  const html = `<div class="st"><b>${ups.length ? ups.length === 1 ? 'A newer model is out' : ups.length + ' newer models are out' : 'Model updates'}</b>
+      <p>${when}${srcs ? ': ' + srcs : ''}.${d.newCount ? ` <span class="newb">${d.newCount} new</span> marked in the picker.` : ''} Wingman asks your Codex plan, Claude Code and each connected API which models they offer.</p></div>
+    <div class="ctl"><label class="chk" title="When a newer version of a model a role uses appears, switch to it by itself"><input type="checkbox" data-mn="auto" ${d.autoUpgrade ? 'checked' : ''}> Switch automatically</label>
+      <select data-mn="every" aria-label="How often to check">${[[6, 'Every 6 h'], [12, 'Every 12 h'], [24, 'Daily'], [0, 'Only by hand']].map(([v, t]) => `<option value="${v}" ${+every === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <button type="button" class="btn" data-mn="refresh" ${d.running ? 'disabled' : ''}>${d.running ? 'Checking…' : 'Check now'}</button></div>
+    ${ups.length ? `<div class="ups">${ups.map((u) => `<div class="upr"><b>${where(u)}</b><span class="mono">${esc(u.from)}</span><span class="arrow">to</span><span class="mono">${esc(u.to)}</span>${u.name ? `<small class="dim">${esc(u.name)}</small>` : ''}<button type="button" class="btn" aria-label="Switch ${esc(where(u))} to ${esc(u.to)}" data-upg='${esc(JSON.stringify(u))}'>Switch</button></div>`).join('')}${ups.length > 1 ? '<div><button type="button" class="btn pri" data-mn="all">Switch all to the newer versions</button></div>' : ''}</div>` : ''}`;
+  if (el.dataset.h !== html && !el.contains(document.activeElement?.tagName === 'SELECT' ? document.activeElement : null)) { el.innerHTML = html; el.dataset.h = html; }
+}
+async function applyUpgrade(u) {
+  try {
+    const r = await api('POST', '/api/models/upgrade', u ? { from: u.from, to: u.to, role: u.role, index: u.index } : { all: true });
+    S.cfg = r.cfg; await loadCatalog(); renderRouting(true);
+    toast(r.applied.length === 1 ? `${ROLE_NAME[r.applied[0].role]} now uses ${r.applied[0].to}` : `${r.applied.length} roles moved to newer models`);
+  } catch (e) { toast(e.message, true); }
+}
+async function refreshModels(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+  try {
+    CAT = await api('POST', '/api/models/refresh');
+    const d = CAT.discovery, bad = Object.entries(d.sources || {}).filter(([, v]) => !v.ok).map(([k]) => SRC_NAME[k] || k);
+    toast((d.upgrades.length ? `${d.upgrades.length} newer model${d.upgrades.length > 1 ? 's' : ''} found` : 'Model lists are up to date') + (bad.length ? `. No list from ${bad.join(', ')}` : ''), false);
+  } catch (e) { toast(e.message, true); }
+  if (view === 'routing') renderRouting(true);
+  if (PK && !PK.form) renderPicker();
+}
+async function loadCatalog(fresh) {
+  CAT.loading = true;
+  try { CAT = await api('GET', '/api/models' + (fresh ? '?fresh=1' : '')); } catch (e) { toast(e.message, true); }
+  CAT.loading = false;
+  if (view === 'routing') renderRouting();
+  return CAT;
+}
+function pickBtn(ref, attrs, compact) {
+  const { pid, model } = refParts(ref);
+  const g = CAT.groups.find((x) => x.id === pid && x.kind !== 'preset'), m = g?.models.find((x) => x.ref === `${pid}:${model}`);
+  const st = !ref ? null : g ? (g.state === 'ready' ? null : PSTATE[g.state]) : CAT.groups.length ? ['bad', 'Unknown'] : null;
+  return `<button type="button" class="mpick${compact ? ' compact' : ''}" aria-haspopup="dialog" aria-expanded="false" ${attrs}><span class="mk mk-${esc(pid)}">${ref ? esc(markOf(pid, g?.label)) : '?'}</span><span class="mt"><b class="mono">${esc(model || 'Pick a model')}</b>${compact ? '' : `<small>${esc(ref ? (g?.label || pid) + (m?.note ? ', ' + m.note : '') : 'nothing picked yet')}</small>`}</span>${st ? `<span class="chip ${st[0]}">${st[1]}</span>` : '<span></span>'}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>`;
+}
+function openPicker(anchor, opts) {
+  closePicker();
+  PK = { q: '', idx: 0, more: false, form: null, rows: [], anchor, ...opts };
+  anchor.setAttribute('aria-expanded', 'true');
+  $('#mpTitle').textContent = opts.title || 'Pick a model';
+  $('#mpQ').value = ''; $('#mpop').hidden = false;
+  placePicker(); renderPicker();
+  const ci = PK.rows.findIndex((r) => r.ref === PK.current);
+  if (ci > 0) { PK.idx = ci; renderPicker(); $('#mpo' + ci)?.scrollIntoView({ block: 'nearest' }); }
+  if (!matchMedia('(pointer:coarse)').matches) $('#mpQ').focus();
+  loadCatalog(true).then(() => { if (PK && !PK.form) renderPicker(); });
+}
+function closePicker(refocus) {
+  if (!PK) return;
+  const a = PK.anchor; PK = null;
+  $('#mpop').hidden = true; a?.setAttribute('aria-expanded', 'false');
+  if (refocus && a?.isConnected) a.focus();
+  if (view === 'routing') renderRouting();
+}
+function placePicker() {
+  if (!PK) return;
+  const el = $('#mpop'), r = PK.anchor.getBoundingClientRect();
+  if (innerWidth <= 640) { el.classList.add('sheet'); return; }
+  el.classList.remove('sheet');
+  const w = Math.min(460, innerWidth - 24), below = innerHeight - r.bottom - 16, above = r.top - 16;
+  el.style.width = w + 'px';
+  el.style.left = Math.min(Math.max(12, r.left), innerWidth - w - 12) + 'px';
+  const down = below >= 380 || below >= above;
+  el.style.maxHeight = Math.min(580, down ? below : above) + 'px';
+  if (down) { el.style.top = r.bottom + 6 + 'px'; el.style.bottom = 'auto'; } else { el.style.bottom = innerHeight - r.top + 6 + 'px'; el.style.top = 'auto'; }
+}
+function renderPicker() {
+  if (!PK) return;
+  $('#mpop').classList.toggle('form', !!PK.form);
+  if (PK.form) { renderConnect(); return; }
+  const raw = PK.q.trim(), q = raw.toLowerCase(), rows = [];
+  let html = '';
+  const opt = (row, inner, cls = '') => { const i = rows.push(row) - 1; return `<div class="mpo ${cls}" role="option" id="mpo${i}" data-i="${i}" aria-selected="${i === PK.idx}">${inner}</div>`; };
+  const all = CAT.groups.flatMap((g) => g.models.map((m) => m.ref));
+  if (raw.includes(':') && !all.includes(raw)) html += `<div class="mpg">${opt({ ref: raw, typed: true }, `Use <span class="mono">${esc(raw)}</span><small>as typed</small>`, 'typed')}</div>`;
+  let hiddenPresets = 0;
+  for (const g of CAT.groups) {
+    if (g.kind === 'preset' && !q && !PK.more) { hiddenPresets++; continue; }
+    const hitGroup = q && (g.label + ' ' + g.id).toLowerCase().includes(q);
+    const live = q ? (g.more || []).filter((m) => (m.ref + ' ' + (m.note || '')).toLowerCase().includes(q)).slice(0, 25) : (g.more || []).filter((m) => m.isNew).slice(0, 6);
+    const ms = [...g.models.filter((m) => !q || hitGroup || (m.ref + ' ' + (m.note || '')).toLowerCase().includes(q)), ...live];
+    if (q && !ms.length && !hitGroup) continue;
+    const st = PSTATE[g.state] || ['', g.state];
+    html += `<div class="mpg ${esc(g.state)}"><div class="mph"><span class="mk mk-${esc(g.id)}">${esc(markOf(g.id, g.label))}</span><span class="mt"><b>${esc(g.label)}</b><small>${esc(g.sub || '')}</small></span><span class="chip ${st[0]}">${st[1]}</span></div>`;
+    if (g.state !== 'ready' && g.why) html += `<p class="why">${esc(g.why)}${g.kind !== 'engine' && g.state !== 'off' ? ` · <button type="button" class="lnk" data-mpconnect="${esc(g.id)}">${g.kind === 'preset' ? 'Connect' : 'Add key'}</button>` : ''}</p>`;
+    for (const m of ms) html += opt({ ref: m.ref, g }, `<span class="mono">${esc(m.id)}</span>${m.isNew ? '<span class="newb">New</span>' : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${m.ref === PK.current ? '<span class="cur">current</span>' : ''}`);
+    if (!q && g.more?.length > live.length) html += `<p class="why">${g.more.length - live.length} more in its live list. Type to search them.</p>`;
+    if (!ms.length) html += `<p class="why">No models listed yet · <button type="button" class="lnk" data-mpconnect="${esc(g.id)}">${g.kind === 'preset' ? 'Connect' : 'Fetch models'}</button></p>`;
+    html += '</div>';
+  }
+  if (hiddenPresets) html += `<button type="button" class="mpmore" data-mp="more">Connect another provider (${hiddenPresets} ready-made): OpenAI GPT, Anthropic Claude API, DeepSeek, Gemini, OpenRouter, Groq, Mistral, local Ollama and more</button>`;
+  if (!html) html = `<div class="empty" style="margin:8px 0"><b>Nothing matches "${esc(raw)}"</b>Type a full ref like openrouter:qwen/qwen3-coder, or add a gateway below.</div>`;
+  PK.rows = rows; PK.idx = Math.min(PK.idx, Math.max(0, rows.length - 1));
+  $('#mpList').innerHTML = html;
+  $('#mpQ').setAttribute('aria-activedescendant', rows.length ? 'mpo' + PK.idx : '');
+}
+function moveSel(d) {
+  if (!PK?.rows.length) return;
+  PK.idx = (PK.idx + d + PK.rows.length) % PK.rows.length;
+  $$('#mpList .mpo').forEach((o) => o.setAttribute('aria-selected', String(+o.dataset.i === PK.idx)));
+  $('#mpo' + PK.idx)?.scrollIntoView({ block: 'nearest' });
+  $('#mpQ').setAttribute('aria-activedescendant', 'mpo' + PK.idx);
+}
+function choose(i) {
+  const row = PK?.rows[i]; if (!row) return;
+  const g = row.g;
+  if (g && (g.kind === 'preset' || g.state === 'nokey')) { PK.form = { id: g.id, model: row.ref }; renderPicker(); return; }
+  if (g?.state === 'off') { toast(`${g.label} is switched off on the Providers page`, true); return; }
+  pickNote = g && g.state !== 'ready' ? `${g.label}: ${g.why || 'not ready yet'}. Until then its jobs go to the next model in line.` : '';
+  const fn = PK.onPick; closePicker(true); fn(row.ref);
+}
+function renderConnect() {
+  const fm = PK.form, g = CAT.groups.find((x) => x.id === fm.id), custom = !g;
+  const pre = PRESETS[fm.id] || {}, prov = (S.providers || []).find((p) => p.id === fm.id);
+  const models = (g?.models || []).map((m) => m.id).join(', ');
+  const noKey = g?.noKey || pre.noKey;
+  $('#mpTitle').textContent = custom ? 'Add a custom gateway' : 'Connect ' + g.label;
+  $('#mpList').innerHTML = `<form class="mpform" id="mpForm" autocomplete="off">
+    ${custom ? `<p class="note">Any endpoint that speaks the OpenAI chat-completions protocol: LiteLLM, Portkey, Helicone, a company gateway, a proxy or a local server.</p>
+    <div class="grid2"><label class="f">Name <small>short id, a–z 0–9</small><input class="in mono" name="id" required pattern="[a-z][a-z0-9_\\-]{1,31}" placeholder="mygateway"></label><label class="f">Label <small>optional</small><input class="in" name="label" placeholder="Team gateway"></label></div>` : ''}
+    <label class="f">Base URL <small>the part before /chat/completions</small><input class="in mono" name="baseUrl" required value="${esc(prov?.baseUrl || g?.baseUrl || pre.baseUrl || '')}" placeholder="https://llm.example.com/v1"></label>
+    ${noKey ? '' : `<label class="f">API key <small>kept only on this computer${(g?.keyEnv || pre.keyEnv) ? `, or set ${esc(g?.keyEnv || pre.keyEnv)} and leave this empty` : ''}</small><input class="in mono" name="apiKey" type="password" placeholder="${prov?.hasKey ? 'saved; type to replace' : 'sk-…'}"></label>`}
+    <div class="two"><label class="f">Models <small>comma separated</small><input class="in mono" name="models" value="${esc(models)}" placeholder="model-a, model-b"></label><button type="button" class="btn" data-mp="fetch">Fetch list</button></div>
+    <div class="row" style="justify-content:space-between"><button type="button" class="btn ghost" data-mp="back">Back</button><button type="submit" class="btn pri">${fm.model ? 'Connect and use ' + esc(refParts(fm.model).model) : 'Save and show models'}</button></div>
+  </form>`;
+  $('#mpForm [name=' + (custom ? 'id' : noKey ? 'baseUrl' : 'apiKey') + ']')?.focus();
+}
+async function saveConnect(fetchOnly) {
+  const f = $('#mpForm'); if (!f) return;
+  if (!fetchOnly && !f.reportValidity()) return;
+  const id = (f.elements.id?.value || PK.form.id || '').trim().toLowerCase();
+  if (!id) { f.elements.id?.reportValidity(); return; }
+  if (!f.baseUrl.value.trim()) { f.baseUrl.reportValidity(); return; }
+  const body = { id, baseUrl: f.baseUrl.value.trim(), models: f.models.value.split(',').map((x) => x.trim()).filter(Boolean) };
+  if (PRESETS[id]) body.preset = id; else { body.preset = 'custom'; body.label = f.elements.label?.value.trim() || id; }
+  if (f.apiKey && f.apiKey.value) body.apiKey = f.apiKey.value;
+  try {
+    await api('POST', '/api/providers', body);
+    if (!PK) return;
+    PK.form.id = id;
+    if (fetchOnly || !body.models.length) {
+      try { const r = await api('GET', `/api/providers/${id}/models`); if (r.models?.length) { const list = r.models.slice(0, 200); f.models.value = list.join(', '); await api('POST', '/api/providers', { id, models: list }); toast(`${r.models.length} models found`); } else toast('The gateway sent no model list: type the names', true); }
+      catch (e) { toast('Could not list models: ' + e.message, true); if (fetchOnly) return; }
+      if (fetchOnly) return;
+    }
+    await loadProviders(); await loadCatalog();
+    if (!PK) return;
+    const want = PK.form.model && refParts(PK.form.model).pid === id ? PK.form.model : null;
+    if (want) { const fn = PK.onPick; closePicker(true); fn(want); toast(`${id} connected`); }
+    else { PK.form = null; PK.q = id; $('#mpQ').value = id; $('#mpTitle').textContent = PK.title || 'Pick a model'; renderPicker(); toast(`${id} connected: pick one of its models`); }
+    api('POST', `/api/providers/${id}/test`, {}).then((t) => { if (t && t.ok === false) toast(`${id}: ${t.error || 'test call failed'}`, true); }).catch(() => {});
+  } catch (e) { toast(e.message, true); }
+}
+async function saveRoles(patch, msg) {
+  try { const r = await api('POST', '/api/config', patch); S.cfg = r.cfg; renderRouting(true); toast(msg(r.cfg) + (pickNote ? '. ' + pickNote : '')); pickNote = ''; } catch (e) { toast(e.message, true); }
 }
 function modelRefs() {
-  const out = ['lead', 'mid', 'light'];
+  const out = ['lead', 'mid', 'light', ...CAT.groups.filter((g) => g.kind !== 'preset').flatMap((g) => g.models.map((m) => m.ref))];
   for (const p of S.providers || []) if (p.enabled !== false) for (const m of p.models || []) out.push(`${p.id}:${m}`);
   return [...new Set(out)];
 }
@@ -861,6 +1148,7 @@ wingman completion bash   shell completion</pre></div>`;
 let gPending = 0, selStrip = -1;
 document.addEventListener('keydown', (e) => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement.closest('.palette');
+  if (PK && e.key === 'Escape') { closePicker(true); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#palette').classList.contains('show') ? closePalette() : openPalette(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { const f = document.activeElement?.closest('form'); if (f) { e.preventDefault(); f.requestSubmit(); } return; }
   if ($('#palette').classList.contains('show')) {
@@ -920,25 +1208,65 @@ $('#menuBtn').addEventListener('click', () => $('#rail').classList.toggle('show'
 $('#openPal').addEventListener('click', openPalette);
 $('#palIn').addEventListener('input', () => { palIdx = 0; renderPal(); });
 $('#chatQ').addEventListener('input', renderChats);
-$('#jobTier').addEventListener('change', (e) => { $('#jobModelWrap').hidden = e.target.value !== 'model'; });
+$('#jobTier').addEventListener('change', (e) => { $('#jobModelWrap').hidden = e.target.value !== 'model'; if (e.target.value === 'model') { if (!CAT.groups.length) loadCatalog().then(renderJobModel); renderJobModel(); } });
 $('#matrix').addEventListener('change', async (e) => {
   const i = e.target; if (!i.dataset.kind) return;
   try { const r = await api('POST', '/api/config', { routing: { ...S.cfg.routing, [i.dataset.kind]: i.value } }); S.cfg = r.cfg; toast(`${i.dataset.kind} jobs now go to ${i.value}`); } catch (err) { toast(err.message, true); }
 });
-$('#roleCards').addEventListener('submit', async (e) => {
-  e.preventDefault(); const f = e.target, r = f.dataset.role;
-  try { const res = await api('POST', '/api/config', { roles: { ...S.cfg.roles, [r]: f.model.value.trim() }, fallbacks: { ...S.cfg.fallbacks, [r]: f.fallback.value.split(',').map((s) => s.trim()).filter(Boolean) } }); S.cfg = res.cfg; toast(`${r} is now ${res.cfg.roles[r]}`); render(); } catch (err) { toast(err.message, true); }
+$('#modelNews').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.upg) applyUpgrade(JSON.parse(t.dataset.upg));
+  if (t.dataset.mn === 'all') applyUpgrade(null);
+  if (t.dataset.mn === 'refresh') refreshModels(t);
 });
+$('#modelNews').addEventListener('change', async (e) => {
+  const t = e.target, k = t.dataset.mn; if (!k) return;
+  const patch = k === 'auto' ? { autoUpgrade: t.checked } : { modelCheckHours: Number(t.value) };
+  try { S.cfg = (await api('POST', '/api/config', patch)).cfg; await loadCatalog(); toast(k === 'auto' ? (t.checked ? 'Roles will move to newer versions by themselves' : 'Newer versions will be offered, not switched') : t.value === '0' ? 'Model lists are checked only when you ask' : `Model lists are checked every ${t.value} h`); } catch (err) { toast(err.message, true); }
+});
+$('#roleCards').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.upg) return applyUpgrade(JSON.parse(t.dataset.upg));
+  const r = t.dataset.role || t.dataset.fbdel;
+  if (t.dataset.pick === 'role') openPicker(t, { title: `${ROLE_NAME[r]}: who does this work`, current: S.cfg.roles[r], onPick: (ref) => saveRoles({ roles: { ...S.cfg.roles, [r]: ref } }, (c) => `${ROLE_NAME[r]} is now ${c.roles[r]}`) });
+  if (t.dataset.pick === 'fallback') openPicker(t, { title: `${ROLE_NAME[r]}: add a fallback`, current: null, onPick: (ref) => saveRoles({ fallbacks: { ...S.cfg.fallbacks, [r]: [...(S.cfg.fallbacks?.[r] || []), ref] } }, (c) => c.fallbacks[r].includes(ref) ? `${ref} added after ${ROLE_NAME[r].toLowerCase()}` : `${ref} is already the ${ROLE_NAME[r].toLowerCase()} model`) });
+  if (t.dataset.fbdel) { const list = [...(S.cfg.fallbacks?.[r] || [])]; const [gone] = list.splice(+t.dataset.i, 1); saveRoles({ fallbacks: { ...S.cfg.fallbacks, [r]: list } }, () => `${gone} removed`); }
+});
+$('#mpQ').addEventListener('input', (e) => { if (!PK) return; PK.q = e.target.value; PK.idx = 0; renderPicker(); });
+$('#mpQ').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveSel(e.key === 'ArrowDown' ? 1 : -1); }
+  else if (e.key === 'Enter') { e.preventDefault(); choose(PK?.idx ?? 0); }
+});
+$('#mpop').addEventListener('click', (e) => {
+  const o = e.target.closest('.mpo'); if (o) return choose(+o.dataset.i);
+  const t = e.target.closest('[data-mp],[data-mpconnect]'); if (!t || !PK) return;
+  if (t.dataset.mpconnect) { PK.form = { id: t.dataset.mpconnect, model: null }; renderPicker(); return; }
+  const a = t.dataset.mp;
+  if (a === 'close') closePicker(t.tagName === 'BUTTON');
+  if (a === 'more') { PK.more = true; renderPicker(); }
+  if (a === 'refresh') refreshModels(t).finally(() => { t.disabled = false; t.textContent = 'Check for new models'; });
+  if (a === 'gateway') { PK.form = { id: '', model: null }; renderPicker(); }
+  if (a === 'back') { PK.form = null; $('#mpTitle').textContent = PK.title || 'Pick a model'; renderPicker(); $('#mpQ').focus(); }
+  if (a === 'fetch') { t.disabled = true; t.textContent = 'Fetching…'; saveConnect(true).finally(() => { t.disabled = false; t.textContent = 'Fetch list'; }); }
+});
+$('#mpop').addEventListener('submit', (e) => { e.preventDefault(); saveConnect(false); });
+$('#mpop').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(true); } });
+document.addEventListener('pointerdown', (e) => { if (PK && !$('#mpop').contains(e.target) && !PK.anchor.contains(e.target)) closePicker(); });
+window.addEventListener('resize', () => placePicker());
+$('#main').addEventListener('scroll', () => { if (PK && innerWidth > 640) placePicker(); }, { passive: true });
+function renderJobModel() { const v = $('#jobForm').model.value; $('#jobModelBtn').innerHTML = pickBtn(v, 'id="jobModelPick"', true); }
+$('#jobModelBtn').addEventListener('click', (e) => { const t = e.target.closest('.mpick'); if (t) openPicker(t, { title: 'Model for this job', current: $('#jobForm').model.value, onPick: (ref) => { $('#jobForm').model.value = ref; renderJobModel(); } }); });
+$('#askAddModel').addEventListener('click', (e) => openPicker(e.currentTarget, { title: 'Add a model to ask', current: null, onPick: (ref) => { const i = $('#askForm').models; const cur = i.value.split(',').map((x) => x.trim()).filter(Boolean); if (!cur.includes(ref)) cur.push(ref); i.value = cur.join(', '); } }));
 $('#limitsForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target, patch = {};
-  for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'jobTimeoutMin']) if (f[k].value !== '') patch[k] = Number(f[k].value);
+  for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'jobTimeoutMin']) if (f[k] && f[k].value !== '') patch[k] = Number(f[k].value);
   patch.squadLead = f.squadLead.value;
   try { S.cfg = (await api('POST', '/api/config', patch)).cfg; toast('Limits saved'); } catch (err) { toast(err.message, true); }
 });
 $('#jobForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target;
   const b = { brief: f.brief.value.trim(), kind: f.kind.value, cwd: f.cwd.value.trim(), title: f.title.value.trim() || undefined, checkCmd: f.checkCmd.value.trim() || undefined, sandbox: f.write.checked ? 'workspace-write' : 'read-only', expectChanges: f.write.checked, isolate: f.isolate.checked, session: SESSION };
-  if (f.tier.value === 'model') b.model = f.model.value.trim(); else b.tier = f.tier.value;
+  if (f.tier.value === 'model') { b.model = f.model.value.trim(); if (!b.model) { toast('Pick a model for this job first', true); return; } } else b.tier = f.tier.value;
   remember('cwd', b.cwd);
   try { const r = await api('POST', '/api/jobs', b); toast(`Job ${r.id} sent to ${r.tier} (${r.model})`); f.brief.value = ''; f.title.value = ''; } catch (err) { toast(err.message, true); }
 });

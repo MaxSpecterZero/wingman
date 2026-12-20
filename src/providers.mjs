@@ -6,10 +6,10 @@ import path from 'node:path';
 import { DATA_DIR, parseRef } from './config.mjs';
 
 export const PRESETS = {
-  openai:     { label: 'OpenAI',          baseUrl: 'https://api.openai.com/v1',                                  keyEnv: 'OPENAI_API_KEY',     models: ['gpt-5.1', 'gpt-5-mini', 'gpt-4.1'] },
+  openai:     { label: 'OpenAI',          baseUrl: 'https://api.openai.com/v1',                                  keyEnv: 'OPENAI_API_KEY',     models: ['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.1', 'gpt-5-mini'] },
   deepseek:   { label: 'DeepSeek',        baseUrl: 'https://api.deepseek.com/v1',                                keyEnv: 'DEEPSEEK_API_KEY',   models: ['deepseek-chat', 'deepseek-reasoner'] },
   openrouter: { label: 'OpenRouter',      baseUrl: 'https://openrouter.ai/api/v1',                               keyEnv: 'OPENROUTER_API_KEY', models: ['deepseek/deepseek-chat', 'qwen/qwen3-coder', 'moonshotai/kimi-k2'], headers: { 'HTTP-Referer': 'https://github.com/MaxSpecterZero/wingman', 'X-Title': 'Wingman' } },
-  anthropic:  { label: 'Anthropic',       baseUrl: 'https://api.anthropic.com/v1',                               keyEnv: 'ANTHROPIC_API_KEY',  models: ['claude-haiku-5-5', 'claude-sonnet-5-5'] },
+  anthropic:  { label: 'Anthropic',       baseUrl: 'https://api.anthropic.com/v1',                               keyEnv: 'ANTHROPIC_API_KEY',  models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] },
   gemini:     { label: 'Google Gemini',   baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',    keyEnv: 'GEMINI_API_KEY',     models: ['gemini-2.5-flash', 'gemini-2.5-pro'] },
   groq:       { label: 'Groq',            baseUrl: 'https://api.groq.com/openai/v1',                             keyEnv: 'GROQ_API_KEY',       models: ['llama-3.3-70b-versatile', 'qwen/qwen3-32b'] },
   mistral:    { label: 'Mistral',         baseUrl: 'https://api.mistral.ai/v1',                                  keyEnv: 'MISTRAL_API_KEY',    models: ['codestral-latest', 'mistral-large-latest'] },
@@ -18,6 +18,10 @@ export const PRESETS = {
   fireworks:  { label: 'Fireworks',       baseUrl: 'https://api.fireworks.ai/inference/v1',                      keyEnv: 'FIREWORKS_API_KEY',  models: [] },
   moonshot:   { label: 'Moonshot Kimi',   baseUrl: 'https://api.moonshot.ai/v1',                                 keyEnv: 'MOONSHOT_API_KEY',   models: ['kimi-k2-0905-preview'] },
   qwen:       { label: 'Qwen (DashScope)', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',    keyEnv: 'DASHSCOPE_API_KEY',  models: ['qwen3-coder-plus', 'qwen-plus'] },
+  vercel:     { label: 'Vercel AI Gateway', baseUrl: 'https://ai-gateway.vercel.sh/v1',                        keyEnv: 'AI_GATEWAY_API_KEY', models: [] },
+  cerebras:   { label: 'Cerebras',        baseUrl: 'https://api.cerebras.ai/v1',                                 keyEnv: 'CEREBRAS_API_KEY',   models: [] },
+  nvidia:     { label: 'NVIDIA NIM',      baseUrl: 'https://integrate.api.nvidia.com/v1',                        keyEnv: 'NVIDIA_API_KEY',     models: [] },
+  zai:        { label: 'Z.ai GLM',        baseUrl: 'https://api.z.ai/api/paas/v4',                               keyEnv: 'ZAI_API_KEY',        models: ['glm-4.6'] },
   ollama:     { label: 'Ollama (local)',  baseUrl: 'http://127.0.0.1:11434/v1', noKey: true, local: true,       models: [] },
   lmstudio:   { label: 'LM Studio (local)', baseUrl: 'http://127.0.0.1:1234/v1', noKey: true, local: true,      models: [] },
   vllm:       { label: 'vLLM (local)',    baseUrl: 'http://127.0.0.1:8000/v1', noKey: true, local: true,        models: [] },
@@ -66,6 +70,7 @@ export function saveProvider(body) {
   const id = String(body.id || body.preset || '').toLowerCase();
   if (!ID_RE.test(id)) throw new Error('provider id: 2–32 chars, a–z 0–9 _ -');
   if (id === 'codex' && body.apiKey) throw new Error('Codex uses your ChatGPT login (codex login), not an API key');
+  if (id === 'claude') throw new Error('"claude" is the built-in Claude Code worker (your Claude login). For Claude by API key, use the Anthropic preset.');
   const all = readJson(PROV_F(), {});
   const cur = all[id] || {};
   const preset = body.preset || cur.preset || (PRESETS[id] ? id : 'custom');
@@ -118,6 +123,8 @@ async function request(p, pathname, { method = 'GET', body, signal, retries = 3,
   const url = p.baseUrl + pathname;
   const headers = { 'content-type': 'application/json', ...p.headers };
   if (p.key) headers.authorization = `Bearer ${p.key}`;
+  // Anthropic's own endpoints (like /models) want x-api-key; its OpenAI-compatible chat accepts either
+  if (p.key && /(^|\.)anthropic\.com$/.test(new URL(p.baseUrl).hostname)) Object.assign(headers, { 'x-api-key': p.key, 'anthropic-version': '2023-06-01' });
   let last;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const ctl = new AbortController();
@@ -150,12 +157,14 @@ export async function chat(providerId, payload, opts = {}) {
   return request(p, '/chat/completions', { method: 'POST', body: payload, signal: opts.signal, retries: opts.retries ?? 3, timeoutMs: opts.timeoutMs });
 }
 
-/** GET /models → ids (sorted). */
-export async function listModels(providerId) {
+/** GET /models → ids (sorted), or with { full: true } [{ id, name, created }] in the endpoint's own order. */
+export async function listModels(providerId, { full = false } = {}) {
   const p = resolve(providerId);
   const j = await request(p, '/models', { retries: 1, timeoutMs: 20e3 });
   const arr = Array.isArray(j) ? j : j.data || j.models || [];
-  return arr.map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).map((s) => String(s).replace(/^models\//, '')).sort();
+  const clean = (x) => String(x).replace(/^models\//, '');
+  if (full) return arr.map((m) => (typeof m === 'string' ? { id: clean(m) } : { id: clean(m.id || m.name || ''), name: m.display_name || m.displayName || m.name || null, created: m.created || m.created_at || null })).filter((m) => m.id);
+  return arr.map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).map(clean).sort();
 }
 
 /** Check a provider: list models, then a 1-token chat. Saves the outcome. */

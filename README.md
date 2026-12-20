@@ -14,14 +14,16 @@
 
 <p align="center"><img src="docs/deck.png" alt="The Wingman deck: lead, mid and light roles in formation, jobs as flight strips" width="900"></p>
 
-Wingman is a local crew manager for AI coding agents. The agent you already work with (Claude Code, Cursor, Windsurf, Gemini CLI, Codex…) stays the **lead**: it understands you, plans, does the hard parts and reviews every result. Through 13 MCP tools it hands self-contained steps to **worker models** that cost less: your ChatGPT plan through Codex, or any OpenAI-compatible API (DeepSeek, OpenAI, OpenRouter, Groq, Gemini, Mistral, xAI, Together, a company gateway, or Ollama on your own machine).
+Wingman is a local crew manager for AI coding agents. The agent you already work with (Claude Code, Cursor, Windsurf, Gemini CLI, Codex…) stays the **lead**: it understands you, plans, does the hard parts and reviews every result. Through 13 MCP tools it hands self-contained steps to **worker models** that cost less: your ChatGPT plan through Codex, your Claude plan through Claude Code, or any OpenAI-compatible API (DeepSeek, OpenAI, OpenRouter, Groq, Gemini, Mistral, xAI, Together, a company gateway, or Ollama on your own machine).
 
 Every job is checked automatically, scored by the lead, and fed into a scorecard that benches models that keep failing a kind of task. One small Node program, no dependencies, no cloud of its own: everything runs on `127.0.0.1`.
 
 ## What it does
 
 - **Roles by importance.** Map *lead*, *mid* and *light* to any models you like. The important part of a task goes to the strongest model, middle work to a solid cheap coder, simple chores to the cheapest or a local model. Each role has fallbacks that take over when a model is down, rate-limited or benched.
-- **Any OpenAI-compatible endpoint.** 17 presets plus custom URLs. Your ChatGPT login works through the Codex CLI; keys stay in a private local file and are never sent to the dashboard.
+- **Any OpenAI-compatible endpoint.** 20 presets plus custom URLs. Your ChatGPT login works through the Codex CLI and your Claude login through Claude Code; keys stay in a private local file and are never sent to the dashboard.
+- **Always the newest models.** Wingman reads the model list your Codex plan offers, the Claude models, and the live `/models` list of every API you connected, every 12 hours or when you ask. New models get a *New* badge in the picker; when a newer version of a model a role uses appears (`gpt-6.2-sol` → `gpt-6.3-sol`, `claude-opus-5-5` → `claude-opus-6`), Routing offers a one-click switch, or switches by itself if you turn that on.
+- **A model picker, not a text box.** Pick any model for any role or fallback from one searchable list grouped by where it runs, with its state (ready, needs sign-in, needs a key). Not connected yet? Connect a provider or a custom gateway from the same list.
 - **Squads.** Give one task; the lead model reads the code and splits it into high, mid and low-importance parts, the parts run on the matching roles (read-only ones in parallel), and the lead verifies the combined result. Or keep every high-importance part for your own agent.
 - **Ask several.** The same question to up to 6 models at once, answers side by side, for second opinions on a design or a bug theory.
 - **Git and GitHub shortcuts.** Review the diff, write the commit message, draft the PR, changelog since the last tag, add tests in an isolated worktree, security audit, explain a failed GitHub Actions run, explain code, refresh docs. Each is a checked worker job.
@@ -79,11 +81,23 @@ Or use the **Providers** page in the app: pick a preset, paste a key, *Fetch mod
 | Preset | Endpoint |
 |---|---|
 | `codex` | your ChatGPT plan through the [Codex CLI](https://github.com/openai/codex) (`codex login`) |
-| `openai`, `deepseek`, `openrouter`, `anthropic`, `gemini`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `moonshot`, `qwen` | their OpenAI-compatible APIs |
+| `claude` | your Claude plan through [Claude Code](https://github.com/anthropics/claude-code) (`claude auth login`): `claude:opus`, `claude:sonnet`, `claude:haiku` always run the newest of each |
+| `openai`, `deepseek`, `openrouter`, `anthropic`, `gemini`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `moonshot`, `qwen`, `cerebras`, `nvidia`, `zai`, `vercel` | their OpenAI-compatible APIs and gateways |
 | `ollama`, `lmstudio`, `vllm`, `litellm` | local or self-hosted servers |
 | `custom` | any `…/v1` URL that speaks `chat/completions` |
 
 A key can be saved (kept in `secrets.json` in the data folder, readable only by you) or read from an environment variable (`--key-env`). Models are written as `<provider>:<model>`, for example `deepseek:deepseek-chat` or `ollama:qwen3-coder`.
+
+### Newest models
+
+```sh
+wingman models              # every model you can pick, marked "new" when it just appeared
+wingman models check        # ask Codex, Claude and every connected API for their lists now
+wingman models upgrade      # move roles and fallbacks to newer versions (asks first; --all does not)
+wingman models auto on      # switch to newer versions by themselves when they appear
+```
+
+Where the lists come from: the model list the Codex CLI keeps for your plan (only the models it shows, never its account fields), Claude Code's aliases (or Anthropic's `/v1/models` when you saved an Anthropic key or set `ANTHROPIC_API_KEY`), and each connected provider's `/models`. A source that is down keeps its last list. The first check only records what is there, so nothing is called new on day one. Aliases such as `opus` or `deepseek-chat` are never "upgraded": they already follow the newest.
 
 ## Who does what
 
@@ -194,7 +208,9 @@ Settings live in `config.json` in the data folder (`~/.wingman`, or `WINGMAN_DAT
 | `fallbacks` | none | models tried in order when a role's model fails |
 | `routing` | see above | task kind → role |
 | `squadLead` | `model` | `claude`: high-importance squad parts go back to your agent |
-| `maxParallel` / `maxParallelApi` | 2 / 4 | jobs at once (Codex / APIs) |
+| `maxParallel` / `maxParallelApi` / `maxParallelClaude` | 2 / 4 / 2 | jobs at once (Codex / APIs / Claude Code) |
+| `modelCheckHours` | 12 | how often to look for new models (`0` = only when you ask) |
+| `autoUpgrade` | `false` | switch roles to newer versions of their models by themselves |
 | `dailyCreditCap` / `dailyUsdCap` | 25 / 5 | stop new jobs for the day at this estimated spend |
 | `prices` | `{}` | USD per million tokens, e.g. `{"deepseek:deepseek-chat": {"in": 0.28, "out": 0.42}}` |
 | `jobTimeoutMin` | 15 | per job |
@@ -208,7 +224,7 @@ Settings live in `config.json` in the data folder (`~/.wingman`, or `WINGMAN_DAT
 - Everything listens on `127.0.0.1` only. Requests need the per-run token; a host check blocks DNS-rebinding.
 - API keys are stored in `secrets.json` (file mode 600 on macOS and Linux) and never leave the broker: not to the dashboard, not to the MCP tools, not to the workers.
 - Workers run in the folder you give them. API workers get a small tool set (list, read, search, read-only git; write and run only in write jobs) that cannot leave that folder. Write jobs in git repos can run in a throwaway worktree and come back as a patch.
-- Wingman sends your prompts only to the providers you set up. It has no telemetry.
+- Wingman sends your prompts only to the providers you set up. It has no telemetry. Checking for new models only asks those same providers for their model lists.
 
 ## Develop
 
@@ -219,7 +235,7 @@ npm test                       # offline suite, no model is called
 node test/run-all.mjs --live   # also the tests that call real Codex models
 ```
 
-The code is plain ES modules with no build step: `src/broker.mjs` (job server), `src/agent.mjs` (tool loop for API workers), `src/providers.mjs`, `src/codex.mjs`, `src/inspector.mjs`, `src/recipes.mjs`, `src/mcp.mjs`, `bin/wingman.mjs` (CLI), `dashboard/index.html` (the whole app UI). The Windows window is in `app/source` (C#, .NET 10); `scripts/make-icons.mjs` renders every icon from `dashboard/icon.svg`.
+The code is plain ES modules with no build step: `src/broker.mjs` (job server), `src/agent.mjs` (tool loop for API workers), `src/providers.mjs`, `src/codex.mjs`, `src/claude.mjs` (Claude Code worker), `src/discover.mjs` (newest-model discovery), `src/inspector.mjs`, `src/recipes.mjs`, `src/mcp.mjs`, `bin/wingman.mjs` (CLI), `dashboard/index.html` (the whole app UI). The Windows window is in `app/source` (C#, .NET 10); `scripts/make-icons.mjs` renders every icon from `dashboard/icon.svg`.
 
 Ideas borrowed, with thanks, from the patterns of open projects in this space: architect and editor models working as a pair, gateways that put many providers behind one API, multi-model consensus tools for MCP, and agent CLIs with git workflows. No code was copied.
 

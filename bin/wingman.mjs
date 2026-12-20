@@ -90,6 +90,10 @@ ${amber('Models')}
   providers test <id> [model]      list models + 1-token call
   providers models <id>            models the endpoint offers
   providers rm <id>
+  models [--all]                   every model you can pick (Codex, Claude Code, your providers), and if it can run now
+  models check                     ask Codex, Claude and each connected API for their newest models now
+  models upgrade [--all]           move roles to newer versions found (asks first; --all skips asking)
+  models auto on|off               switch to newer versions by itself when they appear
   route                            show who does what (lead / mid / light + fallbacks + kind → role)
   route <lead|mid|light> <provider:model> [--fallback a,b]
   route kind <kind> <role>         e.g. route kind tests light
@@ -179,6 +183,8 @@ async function main() {
       which('gh') ? ok(true, 'gh (GitHub CLI)') : warn('gh not found', 'optional: PRs, issues, CI recipes (https://cli.github.com)');
       let codex = null; try { const { findCodex } = await import('../src/codex.mjs'); codex = findCodex(); } catch { /* none */ }
       codex ? ok(true, `Codex CLI ${dim(codex)}`) : warn('Codex CLI not found', 'optional: npm i -g @openai/codex, then codex login (ChatGPT plan)');
+      let claudeCli = null; try { const { findClaude } = await import('../src/claude.mjs'); claudeCli = findClaude(); } catch { /* none */ }
+      claudeCli ? ok(true, `Claude Code CLI ${dim(claudeCli)}`) : warn('Claude Code CLI not found', 'optional: lets claude:opus / claude:sonnet / claude:haiku work on your Claude login');
       try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.accessSync(DATA_DIR, fs.constants.W_OK); ok(true, `data folder ${DATA_DIR}`); } catch { ok(false, `data folder ${DATA_DIR}`, 'set WINGMAN_DATA to a writable folder'); }
       const h = await health();
       ok(true, h ? `broker running on ${BASE} (pid ${h.pid}, v${h.version})` : `broker not running (port ${loadConfig().port}; starts on first use)`);
@@ -186,7 +192,8 @@ async function main() {
       const ready = ps.filter((p) => p.enabled && p.hasKey);
       ready.length ? ok(true, `providers ready: ${ready.map((p) => p.id).join(', ')}`) : ok(false, 'no provider ready', 'wingman providers add deepseek (or openai, openrouter, ollama …)');
       const cfg = loadConfig();
-      for (const r of ROLES) { const pid = cfg.roles[r].split(':')[0]; const p = ps.find((x) => x.id === pid); ok(!!p?.hasKey, `${r}: ${cfg.roles[r]}`, p ? 'provider has no key' : `no provider "${pid}" — wingman route ${r} <provider:model>`); }
+      const cat = (await api('GET', '/api/models?fresh=1')).groups;
+      for (const r of ROLES) { const pid = cfg.roles[r].split(':')[0]; const g = cat.find((x) => x.id === pid && x.kind !== 'preset'); ok(g?.state === 'ready', `${r}: ${cfg.roles[r]}`, g ? g.why || g.state : `no provider "${pid}" — wingman route ${r} <provider:model>`); }
       return;
     }
 
@@ -222,6 +229,58 @@ async function main() {
       if (sub === 'rm' || sub === 'remove') { await api('POST', `/api/providers/${o._[1]}/delete`, {}); console.log(dim(`removed ${o._[1]} (its saved key too)`)); return; }
       die(`unknown: providers ${sub}`);
     }
+    case 'models': {
+      const sub = o._[0];
+      const showUps = (d) => {
+        if (!d?.upgrades?.length) return console.log(green('✓ ') + 'every role already uses the newest version');
+        for (const u of d.upgrades) console.log(`${cyan('↑')} ${bold(u.role + (u.index >= 0 ? ' fallback ' + (u.index + 1) : ''))}  ${u.from} ${dim('→')} ${bold(u.to)}${u.name ? dim('  ' + u.name) : ''}`);
+      };
+      if (sub === 'check' || sub === 'refresh') {
+        const r = await api('POST', '/api/models/refresh', {}, { timeoutMs: 90e3 });
+        if (J) return out(r.discovery, true);
+        for (const [id, v] of Object.entries(r.discovery.sources)) console.log(`${v.ok ? green('●') : amber('◐')} ${bold(id.padEnd(12))} ${v.ok ? v.count + ' models' + dim('  from ' + v.from) : dim(v.error)}`);
+        if (r.discovery.newCount) console.log(cyan(`${r.discovery.newCount} new model(s) since the last check`));
+        showUps(r.discovery);
+        if (r.discovery.upgrades.length) console.log(dim('switch with: wingman models upgrade'));
+        return;
+      }
+      if (sub === 'upgrade') {
+        const d = (await api('GET', '/api/models')).discovery;
+        if (!d.upgrades.length) return showUps(d);
+        showUps(d);
+        if (!o.all && !o.yes) {
+          if (!process.stdin.isTTY) die('run with --all to switch without asking');
+          const rl = (await import('node:readline/promises')).createInterface({ input: process.stdin, output: process.stdout });
+          const a = (await rl.question('Switch these roles to the newer versions? [y/N] ')).trim().toLowerCase(); rl.close();
+          if (a !== 'y' && a !== 'yes') return console.log(dim('nothing changed'));
+        }
+        const r = await api('POST', '/api/models/upgrade', { all: true });
+        if (J) return out(r, true);
+        for (const u of r.applied) console.log(green('✓ ') + `${u.role}${u.index >= 0 ? ' fallback ' + (u.index + 1) : ''} now uses ${u.to}`);
+        return;
+      }
+      if (sub === 'auto') {
+        const on = o._[1] === 'on' || o._[1] === 'true';
+        if (!['on', 'off', 'true', 'false'].includes(o._[1])) die('wingman models auto on|off');
+        await api('POST', '/api/config', { autoUpgrade: on });
+        return console.log(on ? green('✓ ') + 'roles move to newer versions by themselves' : dim('newer versions are offered, never switched by themselves'));
+      }
+      if (sub) die(`unknown: models ${sub} (try: models, models check, models upgrade, models auto on|off)`);
+      const r = await api('GET', '/api/models?fresh=1');
+      if (J) return out(r.groups, true);
+      const mark = { ready: green('●'), signin: amber('◐'), nokey: amber('◐'), off: dim('○'), missing: dim('○'), add: dim('+') };
+      for (const g of r.groups) {
+        if (g.kind === 'preset' && !o.all) continue;
+        console.log(`${mark[g.state] || dim('○')} ${bold(g.label)} ${dim(g.sub || '')}${g.why ? dim('  · ' + g.why) : ''}`);
+        for (const m of g.models) console.log(`    ${m.ref}${m.isNew ? cyan(' new') : ''}${m.note ? dim('  ' + m.note) : ''}`);
+        if (g.more?.length) console.log(dim(`    + ${g.more.length} more in its live list (wingman providers models ${g.id})`));
+      }
+      const d = r.discovery;
+      if (d) { console.log(dim(`\nmodel lists checked ${d.checkedAt ? new Date(d.checkedAt).toLocaleString() : 'never'}${d.everyHours ? `, every ${d.everyHours} h` : ', only by hand'}${d.autoUpgrade ? ', switching automatically' : ''}`)); if (d.upgrades.length) showUps(d); }
+      if (!o.all) console.log(dim('\nwingman models --all also lists providers you have not connected yet. Pick one with: wingman route lead claude:opus'));
+      return;
+    }
+
     case 'route': {
       const s = await api('GET', '/api/state');
       if (o._[0] === 'kind') { if (!KINDS.includes(o._[1]) || !ROLES.includes(o._[2])) die(`wingman route kind <${KINDS.join('|')}> <lead|mid|light>`); await api('POST', '/api/config', { routing: { ...s.cfg.routing, [o._[1]]: o._[2] } }); console.log(green('✓') + ` ${o._[1]} → ${o._[2]}`); return; }
@@ -310,7 +369,7 @@ async function main() {
       return;
     }
     case 'completion': {
-      const cmds = 'start stop status app open doctor logs providers route config run squad ask jobs job wait cancel approve reject revise canary review commit pr changelog tests audit ci explain docs git install completion version help';
+      const cmds = 'start stop status app open doctor logs providers models route config run squad ask jobs job wait cancel approve reject revise canary review commit pr changelog tests audit ci explain docs git install completion version help';
       const sh = o._[0] || 'bash';
       if (sh === 'bash') console.log(`complete -W "${cmds}" wingman`);
       else if (sh === 'zsh') console.log(`#compdef wingman\n_arguments '1:command:(${cmds})'\ncompdef _wingman wingman 2>/dev/null`);

@@ -10,12 +10,14 @@ import { DATA_DIR, ROOT_DIR, VERSION, loadConfig, saveConfig, today, dayOf, newI
 import { chatState, isOn, setChat, recentChats } from './chats.mjs';
 import { runCodex, describeEvent, hasCodex, bridgeInfo, openThreadInApp, isAppOpen, openApp } from './codex.mjs';
 import { runAgent, ask } from './agent.mjs';
+import { runClaude, claudeState, claudeNotReady, refreshClaudeAuth, claudeAuthAge, CLAUDE_MODELS } from './claude.mjs';
 import { PRESETS, listProviders, saveProvider, removeProvider, testProvider, listModels, refReady } from './providers.mjs';
 import { RECIPES, recipeList, recipeJob, gitPanel, GIT_PANEL } from './recipes.mjs';
 import { snapshot, diffSnap } from './snapshot.mjs';
 import { inspect, scorecard, gate } from './inspector.mjs';
 import { CANARIES } from './canaries.mjs';
 import { OS, shellHint } from './platform.mjs';
+import { discover, discovery, discovered, isDiscovering, isNewModel, findUpgrades, applyUpgrades } from './discover.mjs';
 
 let cfg = loadConfig();
 const TOKEN = crypto.randomBytes(16).toString('hex');
@@ -47,10 +49,18 @@ function mustBeOn(sess) {
   if (sess && sess !== 'unknown' && !isOn(sess)) throw httpErr(409, 'Wingman is switched OFF for this chat (in the Wingman app or by "wingman off"). Do the step yourself. Only if the user asks in this chat to use Wingman again, call wingman_switch with on: true.');
 }
 const queue = [];
-const lanes = { codex: 0, api: 0 };   // running workers per lane
-const laneOf = (ref) => (parseRef(ref).provider === 'codex' ? 'codex' : 'api');
-const laneMax = (lane) => (lane === 'codex' ? cfg.maxParallel : cfg.maxParallelApi);
-const runningCount = () => lanes.codex + lanes.api;
+const lanes = { codex: 0, claude: 0, api: 0 };   // running workers per lane
+const ENGINES = new Set(['codex', 'claude']);        // built-in CLI workers; anything else is an API provider
+const laneOf = (ref) => { const p = parseRef(ref).provider; return ENGINES.has(p) ? p : 'api'; };
+const laneMax = (lane) => (lane === 'codex' ? cfg.maxParallel : lane === 'claude' ? (cfg.maxParallelClaude ?? 2) : cfg.maxParallelApi);
+const runningCount = () => lanes.codex + lanes.claude + lanes.api;
+/** Why a model ref can't run right now, or null. */
+function notReady(ref) {
+  const p = parseRef(ref);
+  if (p.provider === 'codex') return hasCodex() ? null : 'Codex CLI not found';
+  if (p.provider === 'claude') return claudeNotReady();
+  return refReady(ref) ? null : 'provider not set up / no key';
+}
 let canaryBusy = false;
 const canaryQueue = [];
 const waiters = new Set();
@@ -187,7 +197,7 @@ function cleanupWorktree(j) {
 function spentToday() {
   const d = today();
   const s = { credits: 0, usd: 0 };
-  for (const j of jobs.values()) if (dayOf(j.created) === d) { s.credits += j.credits || 0; s.usd += j.usd || 0; }
+  for (const j of jobs.values()) if (dayOf(j.created) === d) { s.credits += j.credits || 0; if (j.provider === 'claude') s.claudeUsd = (s.claudeUsd || 0) + (j.usd || 0); else s.usd += j.usd || 0; }
   for (const c of canaries) if (dayOf(c.ts) === d) { s.credits += c.credits || 0; s.usd += c.usd || 0; }
   for (const c of consensusRuns) if (dayOf(c.ts) === d) { s.credits += c.credits || 0; s.usd += c.usd || 0; }
   return s;
@@ -218,7 +228,7 @@ function pickModel(chain, kind) {
   const why = [];
   for (let i = 0; i < chain.length; i++) {
     const ref = chain[i]; const key = refKey(ref);
-    if (parseRef(ref).provider === 'codex' ? !hasCodex() : !refReady(ref)) { why.push(`${key}: ${parseRef(ref).provider === 'codex' ? 'Codex CLI not found' : 'provider not set up / no key'}`); continue; }
+    const nr = notReady(ref); if (nr) { why.push(`${key}: ${nr}`); continue; }
     const paused = state.paused[key];
     if (paused && paused > Date.now()) { why.push(`${key}: paused (usage limit) until ${new Date(paused).toLocaleTimeString()}`); continue; }
     const cap = checkCaps(ref); if (cap) { why.push(`${key}: ${cap}`); continue; }
@@ -312,6 +322,7 @@ function reviewJob(id, body) {
 /** One worker run, whichever engine the model ref needs. */
 function runWorker(ref, opts) {
   if (parseRef(ref).provider === 'codex') return runCodex({ ...opts, model: parseRef(ref).model });
+  if (parseRef(ref).provider === 'claude') return runClaude({ ...opts, model: parseRef(ref).model, persist: opts.bridge !== 'exec' });
   return runAgent({ ...opts, model: ref, maxSteps: cfg.apiMaxSteps, retries: cfg.apiRetries, stateDir: path.join(DATA_DIR, 'jobs') });
 }
 const LIMIT_RE = /usage limit|rate limit|quota|too many requests|limit reached|exceeded your|insufficient[_ ]balance|HTTP 429|HTTP 402/i;
@@ -613,6 +624,10 @@ async function consensus(body) {
         const r = await runCodex({ prompt, model: parseRef(ref).model, effort: 'medium', sandbox: 'read-only', cwd: body.cwd && fs.existsSync(body.cwd) ? body.cwd : tmp, outFile: path.join(tmp, `${key}.txt`), timeoutMs: 6 * 60e3, bridge: 'exec' });
         if (r.exitCode !== 0) throw new Error(r.errors.join(' ').slice(0, 300) || `exit ${r.exitCode}`);
         text = r.final; usage = r.usage;
+      } else if (parseRef(ref).provider === 'claude') {
+        const r = await runClaude({ prompt, model: parseRef(ref).model, sandbox: 'read-only', cwd: body.cwd && fs.existsSync(body.cwd) ? body.cwd : tmp, timeoutMs: 6 * 60e3, persist: false });
+        if (r.exitCode !== 0 || !r.final) throw new Error(r.errors.join(' ').slice(0, 300) || `exit ${r.exitCode}`);
+        text = r.final; usage = r.usage;
       } else ({ text, usage } = await ask(ref, prompt, { maxTokens: 3000 }));
       const cost = costFor(ref, usage, cfg);
       if (cost.unit === 'credits') run.credits += cost.amount || 0; else run.usd += cost.amount || 0;
@@ -705,29 +720,102 @@ function sessions() {
   for (const j of jobs.values()) {
     const s = touchS(j.session, j.created); if (!s) continue;
     s.jobs++; s.credits += j.credits || 0; s.usd += j.usd || 0; if (j.manager) s.manager = j.manager;
-    s.crew[`${j.role} (${j.model})`] = j.provider === 'codex' || !j.provider ? 'Codex' : j.provider;
+    s.crew[`${j.role} (${j.model})`] = j.provider === 'codex' || !j.provider ? 'Codex' : j.provider === 'claude' ? 'Claude Code' : j.provider;
   }
   return [...m.values()].sort((a, b) => b.last - a.last);
 }
 
 // ---------------- settings the dashboard may change ----------------
-const CFG_KEYS = ['roles', 'fallbacks', 'routing', 'squadLead', 'prices', 'dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'bridge', 'openCodexApp', 'autoNudges', 'canaryDaily', 'jobTimeoutMin', 'apiMaxSteps', 'models', 'effort'];
+const CFG_KEYS = ['roles', 'fallbacks', 'routing', 'squadLead', 'prices', 'dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'bridge', 'openCodexApp', 'autoNudges', 'canaryDaily', 'jobTimeoutMin', 'apiMaxSteps', 'models', 'effort', 'modelCheckHours', 'autoUpgrade'];
 function updateConfig(b) {
   const patch = {};
   for (const k of CFG_KEYS) if (b[k] !== undefined) patch[k] = b[k];
-  if (patch.roles) for (const [r, v] of Object.entries(patch.roles)) { if (!ROLES.includes(r)) throw httpErr(400, `unknown role ${r}`); patch.roles[r] = parseRef(v).ref; }
-  if (patch.fallbacks) for (const [r, v] of Object.entries(patch.fallbacks)) { if (!ROLES.includes(r) || !Array.isArray(v)) throw httpErr(400, 'fallbacks: { lead|mid|light: [refs] }'); patch.fallbacks[r] = v.map((x) => parseRef(x).ref).slice(0, 5); }
+  if (patch.roles) for (const [r, v] of Object.entries(patch.roles)) { if (!ROLES.includes(r)) throw httpErr(400, `unknown role ${r}`); patch.roles[r] = checkRef(v, r); }
+  if (patch.fallbacks) for (const [r, v] of Object.entries(patch.fallbacks)) { if (!ROLES.includes(r) || !Array.isArray(v)) throw httpErr(400, 'fallbacks: { lead|mid|light: [refs] }'); patch.fallbacks[r] = [...new Set(v.map((x) => checkRef(x, r + ' fallback')))].filter((x) => x !== (patch.roles?.[r] || cfg.roles[r])).slice(0, 5); }
   if (patch.routing) for (const [k, v] of Object.entries(patch.routing)) if (!KINDS.includes(k) || !ROLES.includes(v)) throw httpErr(400, `routing: ${k} → ${v} (kinds: ${KINDS.join(', ')}; roles: ${ROLES.join(', ')})`);
-  for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'autoNudges', 'jobTimeoutMin', 'apiMaxSteps']) if (patch[k] !== undefined && !(Number(patch[k]) >= 0)) throw httpErr(400, `${k} must be a number ≥ 0`); else if (patch[k] !== undefined) patch[k] = Number(patch[k]);
+  if (patch.autoUpgrade !== undefined) patch.autoUpgrade = patch.autoUpgrade === true || patch.autoUpgrade === 'true';
+  for (const k of ['dailyCreditCap', 'dailyUsdCap', 'maxParallel', 'maxParallelApi', 'maxParallelClaude', 'autoNudges', 'jobTimeoutMin', 'apiMaxSteps', 'modelCheckHours']) if (patch[k] !== undefined && !(Number(patch[k]) >= 0)) throw httpErr(400, `${k} must be a number ≥ 0`); else if (patch[k] !== undefined) patch[k] = Number(patch[k]);
   saveConfig(patch);
   cfg = loadConfig();
   push('cfg', publicCfg());
   pump();
   return publicCfg();
 }
+/** A model ref for a role: "provider:model" with a known provider. Role names (lead, mid…) are refused. */
+function checkRef(v, where) {
+  const s = String(v || '').trim();
+  if (!s) throw httpErr(400, `${where}: pick a model`);
+  if (ROLES.includes(s) || s === 'auto') throw httpErr(400, `${where}: "${s}" is a role, not a model. Pick a model such as codex:gpt-6-luna or claude:sonnet.`);
+  const p = parseRef(s);
+  if (!p.model) throw httpErr(400, `${where}: "${s}" has no model name after the colon`);
+  if (!ENGINES.has(p.provider) && !PRESETS[p.provider] && !listProviders().some((x) => x.id === p.provider)) throw httpErr(400, `${where}: no provider called "${p.provider}". Add it first (Providers page, or "Add a gateway" in the model picker).`);
+  return p.ref;
+}
+/** Every model the user can pick, grouped by where it comes from, with whether it can run now. */
+const CODEX_NOTES = { 'gpt-6-luna': 'light, cheapest', 'gpt-6.1-terra': 'balanced', 'gpt-6.2-sol': 'strong', 'gpt-6.3-astra': 'strongest' };
+function modelCatalog() {
+  const groups = [];
+  const cx = hasCodex();
+  groups.push({ id: 'codex', label: 'Codex', sub: 'your ChatGPT login', kind: 'engine', state: cx ? 'ready' : 'missing', why: cx ? null : 'Install the Codex CLI (npm i -g @openai/codex), then run: codex login',
+    models: codexList() });
+  const cs = claudeState();
+  groups.push({ id: 'claude', label: 'Claude Code', sub: 'your Claude login', kind: 'engine', state: !cs.installed ? 'missing' : cs.loggedIn === false ? 'signin' : 'ready',
+    why: !cs.installed ? 'Install Claude Code (claude.com/claude-code), then run claude once to sign in' : cs.loggedIn === false ? 'Signed out. In a terminal run: claude auth login' : null,
+    models: claudeList() });
+  const have = new Set();
+  for (const p of listProviders()) {
+    if (p.id === 'codex' || p.id === 'claude') continue;
+    have.add(p.id);
+    groups.push({ id: p.id, label: p.label || p.id, sub: p.local ? 'on this machine' : (p.baseUrl || '').replace(/^https?:\/\//, '').replace(/\/v1$/, ''), kind: 'provider', preset: p.preset,
+      state: p.enabled === false ? 'off' : p.hasKey ? 'ready' : 'nokey', why: p.enabled === false ? 'Switched off on the Providers page' : p.hasKey ? null : 'No API key yet',
+      models: (p.models || []).map((m) => ({ id: m, ref: `${p.id}:${m}`, isNew: isNewModel(discovery().models[`${p.id}:${m}`]) })),
+      more: discovered(p.id).filter((m) => !(p.models || []).includes(m.id)).map((m) => ({ id: m.id, ref: m.ref, note: m.name || '', isNew: m.isNew })) });
+  }
+  for (const [id, pre] of Object.entries(PRESETS)) {
+    if (have.has(id) || id === 'custom') continue;
+    groups.push({ id, label: pre.label, sub: pre.local ? 'on this machine' : 'not connected yet', kind: 'preset', state: 'add', baseUrl: pre.baseUrl, keyEnv: pre.keyEnv || null, noKey: !!pre.noKey, local: !!pre.local,
+      why: pre.noKey ? 'Connect it to use its models' : 'Add an API key to use these', models: (pre.models || []).map((m) => ({ id: m, ref: `${id}:${m}` })) });
+  }
+  return { groups, roles: cfg.roles, fallbacks: cfg.fallbacks, discovery: discoverySummary() };
+}
+/** Codex models: the live list the Codex CLI cached for the user's plan; the built-in four until there is one. */
+function codexList() {
+  const live = discovered('codex');
+  const tierNote = (m) => CODEX_NOTES[m] || '';
+  if (live.length) return live.map((m) => ({ id: m.id, ref: m.ref, note: tierNote(m.id) || m.note || '', isNew: m.isNew }));
+  return Object.values(cfg.models).map((m) => ({ id: m, ref: 'codex:' + m, note: tierNote(m) }));
+}
+/** Claude: the always-newest aliases first, then pinned models (from Anthropic's list when a key is there). */
+function claudeList() {
+  const aliases = CLAUDE_MODELS.filter((m) => !m.id.startsWith('claude-')).map((m) => ({ id: m.id, ref: 'claude:' + m.id, note: m.note }));
+  const live = discovered('claude').filter((m) => m.id.startsWith('claude-'));
+  const pinned = live.length ? live.map((m) => ({ id: m.id, ref: m.ref, note: m.name || CLAUDE_MODELS.find((x) => x.id === m.id)?.note || 'pinned', isNew: m.isNew }))
+    : CLAUDE_MODELS.filter((m) => m.id.startsWith('claude-')).map((m) => ({ id: m.id, ref: 'claude:' + m.id, note: m.note }));
+  return [...aliases, ...pinned];
+}
+const savedModels = (prov) => (prov === 'codex' ? Object.values(cfg.models) : prov === 'claude' ? CLAUDE_MODELS.map((m) => m.id) : listProviders().find((x) => x.id === prov)?.models || []);
+function discoverySummary() {
+  const d = discovery();
+  return { checkedAt: d.checkedAt, running: isDiscovering(), sources: d.sources, everyHours: cfg.modelCheckHours ?? 12, autoUpgrade: !!cfg.autoUpgrade,
+    newCount: Object.values(d.models).filter(isNewModel).length, upgrades: findUpgrades(cfg, savedModels) };
+}
+/** Check every source for new models; then offer (or, with autoUpgrade, make) the upgrades. */
+async function runDiscovery(why) {
+  const wasRunning = isDiscovering();
+  await discover();
+  if (wasRunning) return discoverySummary();
+  const sum = discoverySummary();
+  log('models checked', why, Object.entries(sum.sources).map(([k, v]) => `${k}:${v.ok ? v.count : 'error'}`).join(' '), 'upgrades', sum.upgrades.length);
+  if (sum.upgrades.length && cfg.autoUpgrade) {
+    saveConfig(applyUpgrades(cfg, sum.upgrades)); cfg = loadConfig(); push('cfg', publicCfg());
+    alert('info', 'Switched to newer models: ' + sum.upgrades.map((u) => `${u.from} → ${u.to}`).join(', '));
+  }
+  push('models', discoverySummary());
+  return discoverySummary();
+}
 function publicCfg() {
-  return { dailyCreditCap: cfg.dailyCreditCap, dailyUsdCap: cfg.dailyUsdCap, maxParallel: cfg.maxParallel, maxParallelApi: cfg.maxParallelApi, models: cfg.models, effort: cfg.effort, bridge: cfg.bridge, openCodexApp: cfg.openCodexApp, autoNudges: cfg.autoNudges,
-    roles: cfg.roles, fallbacks: cfg.fallbacks, routing: cfg.routing, squadLead: cfg.squadLead, prices: cfg.prices, kinds: KINDS, canaryDaily: cfg.canaryDaily, jobTimeoutMin: cfg.jobTimeoutMin, apiMaxSteps: cfg.apiMaxSteps };
+  return { maxParallelClaude: cfg.maxParallelClaude ?? 2, dailyCreditCap: cfg.dailyCreditCap, dailyUsdCap: cfg.dailyUsdCap, maxParallel: cfg.maxParallel, maxParallelApi: cfg.maxParallelApi, models: cfg.models, effort: cfg.effort, bridge: cfg.bridge, openCodexApp: cfg.openCodexApp, autoNudges: cfg.autoNudges,
+    roles: cfg.roles, fallbacks: cfg.fallbacks, routing: cfg.routing, squadLead: cfg.squadLead, prices: cfg.prices, kinds: KINDS, canaryDaily: cfg.canaryDaily, jobTimeoutMin: cfg.jobTimeoutMin, apiMaxSteps: cfg.apiMaxSteps, modelCheckHours: cfg.modelCheckHours ?? 12, autoUpgrade: !!cfg.autoUpgrade };
 }
 
 // ---------------- HTTP ----------------
@@ -767,7 +855,7 @@ const server = http.createServer(async (req, res) => {
       const js = [...jobs.values()].filter((j) => !sess || j.session === sess).sort((a, b) => b.created - a.created).slice(0, 300).map(summary);
       const spent = spentToday();
       return send(res, 200, {
-        version: VERSION, os: OS, codex: hasCodex(),
+        version: VERSION, os: OS, codex: hasCodex(), claude: claudeState(),
         jobs: js, squads: [...squads.values()].sort((a, b) => b.created - a.created).slice(0, 60).map(squadView), consensus: consensusRuns.slice(-20),
         steps: steps.filter((s) => !sess || s.session === sess).slice(-600), sessions: sessions(), card: card(),
         canaries: canaries.slice(-40), alerts: alerts.slice(-50), creditsToday: spent.credits, usdToday: spent.usd, cfg: publicCfg(),
@@ -796,6 +884,7 @@ const server = http.createServer(async (req, res) => {
     // reading providers, models and repos needs the token too (the dashboard and the tools have it)
     if (req.method === 'GET' && p.startsWith('/api/') && !authed) return send(res, 403, { error: 'bad token' });
     if (req.method === 'GET' && p === '/api/providers') return send(res, 200, { providers: listProviders(), presets: PRESETS });
+    if (req.method === 'GET' && p === '/api/models') { if (url.searchParams.get('fresh') === '1' && (claudeAuthAge() > 60e3 || claudeState().loggedIn !== true)) await Promise.race([refreshClaudeAuth(), new Promise((r) => setTimeout(r, 8e3))]); return send(res, 200, modelCatalog()); }
     if (req.method === 'GET' && (m = p.match(/^\/api\/providers\/([\w-]+)\/models$/))) return send(res, 200, { models: await listModels(m[1]) });
     if (req.method === 'GET' && p === '/api/recipes') return send(res, 200, { recipes: recipeList() });
     if (req.method === 'GET' && p === '/api/git') {
@@ -844,7 +933,15 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/steps') return send(res, 200, { ok: true, recorded: addStep(b) });
       if (p === '/api/canary') return send(res, 200, startCanary(b.model || cfg.roles.light));
       if (p === '/api/config') return send(res, 200, { cfg: updateConfig(b) });
-      if (p === '/api/providers') { const pr = saveProvider(b); push('providers', listProviders()); return send(res, 200, { provider: pr }); }
+      if (p === '/api/models/refresh') { await runDiscovery('by hand'); return send(res, 200, modelCatalog()); }
+      if (p === '/api/models/upgrade') {
+        const all = findUpgrades(cfg, savedModels);
+        const pick = b.all ? all : all.filter((u) => u.from === b.from && (!b.to || u.to === b.to) && (b.role == null || u.role === b.role) && (b.index == null || u.index === Number(b.index)));
+        if (!pick.length) throw httpErr(409, all.length ? 'that upgrade is no longer offered' : 'every role already uses the newest version');
+        saveConfig(applyUpgrades(cfg, pick)); cfg = loadConfig(); push('cfg', publicCfg()); push('models', discoverySummary());
+        return send(res, 200, { applied: pick, cfg: publicCfg() });
+      }
+      if (p === '/api/providers') { let pr; try { pr = saveProvider(b); } catch (e) { throw httpErr(400, e.message); } push('providers', listProviders()); return send(res, 200, { provider: pr }); }
       if ((m = p.match(/^\/api\/providers\/([\w-]+)\/test$/))) { const r = await testProvider(m[1], b.model); push('providers', listProviders()); return send(res, 200, r); }
       if ((m = p.match(/^\/api\/providers\/([\w-]+)\/delete$/))) { removeProvider(m[1]); push('providers', listProviders()); return send(res, 200, { ok: true }); }
     }
@@ -878,6 +975,10 @@ server.listen(cfg.port, '127.0.0.1', () => {
   console.log(`wingman broker http://127.0.0.1:${cfg.port}`);
 });
 process.on('uncaughtException', (e) => log('UNCAUGHT', e.stack));
+// New models: check a few seconds after start, then whenever the last check is older than modelCheckHours.
+const discoveryDue = () => { const h = Number(cfg.modelCheckHours ?? 12); const at = Date.parse(discovery().checkedAt || 0) || 0; return h > 0 && Date.now() - at > h * 3600e3; };
+setTimeout(() => { if (discoveryDue()) runDiscovery('on start').catch((e) => log('model check failed', e.message)); }, 4e3).unref();
+setInterval(() => { if (discoveryDue()) runDiscovery('scheduled').catch((e) => log('model check failed', e.message)); }, 10 * 60e3).unref();
 // Optional by design: when nothing is happening the broker stops itself. The next Wingman call starts it again.
 setInterval(() => {
   const busy = runningCount() > 0 || queue.length > 0 || canaryBusy || sse.size > 0 || consensusRuns.some((c) => c.status === 'running');

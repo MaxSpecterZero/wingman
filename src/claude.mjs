@@ -120,25 +120,28 @@ export function refreshClaudeAuth(source = 'cli') {
 export const refreshAllClaudeAuth = () => Promise.all(Object.keys(auths).map(refreshClaudeAuth));
 /** ms since the last finished sign-in check (Infinity if never). */
 export const claudeAuthAge = (source = 'cli') => (auths[source].checked ? Date.now() - auths[source].checked : Infinity);
-/** { installed, loggedIn: true|false|null (unknown yet), method, path, version, appFound } */
+/** A saved sign-in exists on disk (only whether the file is there; it is never opened). Signed out + saved = expired. */
+const savedLogin = () => { const d = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'); try { return fs.existsSync(path.join(d, '.credentials.json')); } catch { return false; } };
+/** { installed, loggedIn: true|false|null (unknown yet), expired, method, path, version, appFound } */
 export function claudeState(source = 'cli') {
   const auth = auths[source];
   let exe = null, version = null;
   if (source === 'app') { const a = findClaudeApp(); exe = a?.exe || null; version = a?.version || null; } else exe = findCli();
   const installed = !!exe;
   if (installed && Date.now() - auth.checked > 5 * 60e3) refreshClaudeAuth(source);
-  return { installed, loggedIn: installed ? auth.loggedIn : false, method: auth.method, path: exe, version, ...(source === 'app' ? { appFound: claudeAppInstalled() } : {}) };
+  const loggedIn = installed ? auth.loggedIn : false;
+  return { installed, loggedIn, expired: installed && loggedIn === false && savedLogin(), method: auth.method, path: exe, version, ...(source === 'app' ? { appFound: claudeAppInstalled() } : {}) };
 }
 /** Why a claude: / claudeapp: ref can't run now, or null when it can. */
 export function claudeNotReady(source = 'cli') {
   const s = claudeState(source);
   if (source === 'app') {
     if (!s.installed) return s.appFound ? 'the Claude app has not downloaded Claude Code yet (open its Code tab once)' : 'Claude desktop app not found';
-    if (s.loggedIn === false) return 'Claude app engine is not signed in (wingman claude login --app)';
+    if (s.loggedIn === false) return s.expired ? 'the saved Claude sign-in for workers has expired (wingman claude login)' : 'Claude workers need one sign-in (wingman claude login). Your Claude app keeps its own login to itself';
     return null;
   }
   if (!s.installed) return 'Claude Code CLI not found';
-  if (s.loggedIn === false) return 'Claude Code is not signed in (run: claude auth login)';
+  if (s.loggedIn === false) return s.expired ? 'the saved Claude sign-in for workers has expired (wingman claude login)' : 'Claude workers need one sign-in (wingman claude login)';
   return null;
 }
 /** Opens a terminal window that runs `claude auth login` with the chosen engine. Returns { ok, command, how }. */

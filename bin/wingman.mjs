@@ -255,12 +255,12 @@ async function main() {
       const rows = ['cli', 'app'].map((e) => ({ engine: e, ref: cl.CLAUDE_SOURCES[e].provider + ':', label: cl.CLAUDE_SOURCES[e].label, ...cl.claudeState(e) }));
       if (J) return out(rows, true);
       for (const r of rows) {
-        const st = !r.installed ? (r.appFound ? 'app found, Claude Code not downloaded yet (open its Code tab)' : 'not found') : r.loggedIn === false ? 'signed out' : r.loggedIn ? 'ready' + (r.method && r.method !== 'none' ? ` (${r.method})` : '') : 'found';
+        const st = !r.installed ? (r.appFound ? 'app found, Claude Code not downloaded yet (open its Code tab)' : 'not found') : r.loggedIn === false ? (r.expired ? 'worker sign-in expired' : 'workers not signed in') : r.loggedIn ? 'ready' + (r.method && r.method !== 'none' ? ` (${r.method})` : '') : 'found';
         console.log(`${bold(r.label.padEnd(16))} ${st}${r.version ? dim('  Claude Code ' + r.version) : ''}`);
         if (r.path) console.log(dim(`  ${r.path}`));
         console.log(dim(`  models: ${r.ref}opus  ${r.ref}sonnet  ${r.ref}haiku`));
       }
-      if (rows.some((r) => r.installed && r.loggedIn === false)) console.log(dim('\nSign in once with: wingman claude login   (or --app to use the app\'s copy)'));
+      if (rows.some((r) => r.installed && r.loggedIn === false)) console.log(dim('\nYour Claude app stays signed in for its own chats; it never shares that login with other programs.\nClaude WORKERS need one shared sign-in: wingman claude login   (covers both engines)\nThe chat that uses Wingman can be the lead with no sign-in at all: wingman route lead host'));
       return;
     }
     case 'effort': {
@@ -332,7 +332,7 @@ async function main() {
       if (o._[0] === 'kind') { if (!KINDS.includes(o._[1]) || !ROLES.includes(o._[2])) die(`wingman route kind <${KINDS.join('|')}> <lead|mid|light>`); await api('POST', '/api/config', { routing: { ...s.cfg.routing, [o._[1]]: o._[2] } }); console.log(green('✓') + ` ${o._[1]} → ${o._[2]}`); return; }
       if (ROLES.includes(o._[0])) {
         const patch = {};
-        if (o._[1]) patch.roles = { ...s.cfg.roles, [o._[0]]: o._[1] };
+        if (o._[1]) patch.roles = { ...s.cfg.roles, [o._[0]]: /^(host|chat|this-chat)$/.test(o._[1]) ? 'host:chat' : o._[1] };
         if (o.fallback) patch.fallbacks = { ...s.cfg.fallbacks, [o._[0]]: String(o.fallback).split(',').filter(Boolean) };
         const r = await api('POST', '/api/config', patch);
         console.log(green('✓') + ` ${o._[0]} → ${r.cfg.roles[o._[0]]}${r.cfg.fallbacks[o._[0]].length ? dim(' then ' + r.cfg.fallbacks[o._[0]].join(', ')) : ''}`);
@@ -343,7 +343,7 @@ async function main() {
       for (const r of ROLES) console.log(`  ${(r === 'lead' ? amber : cyan)(r.padEnd(5))} ${bold(s.cfg.roles[r])}${s.cfg.fallbacks[r]?.length ? dim('  fallback → ' + s.cfg.fallbacks[r].join(' → ')) : ''}`);
       console.log(bold('\nTask kind → role'));
       for (const r of ROLES) console.log(`  ${(r === 'lead' ? amber : cyan)(r.padEnd(5))} ${Object.entries(s.cfg.routing).filter(([, v]) => v === r).map(([k]) => k).join(', ')}`);
-      console.log(dim(`\nsquad lead: ${s.cfg.squadLead} · change: wingman route lead deepseek:deepseek-reasoner --fallback codex:gpt-6.2-sol`));
+      console.log(dim(`\nsquad lead: ${s.cfg.squadLead} · change: wingman route lead deepseek:deepseek-reasoner --fallback codex:gpt-6.2-sol\nmake the Claude chat itself the lead: wingman route lead host`));
       return;
     }
     case 'config': {

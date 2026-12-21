@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { hostInfo } from './host.mjs';
 
 if (process.env.WINGMAN_WORKER) process.exit(0); // a Wingman worker's own Claude run is not a chat to record
 const DATA = process.env.WINGMAN_DATA || path.join(os.homedir(), '.wingman');
@@ -33,6 +34,7 @@ process.stdin.on('end', async () => {
     const e = JSON.parse(raw || '{}');
     const ev = e.hook_event_name;
     const step = { session: e.session_id, cwd: e.cwd, event: ev, agent: e.agent_type || null };
+    if (ev === 'SessionStart' || ev === 'UserPromptSubmit') step.host = hostInfo() || undefined; // which app runs this chat (no secrets)
     if (ev === 'PreToolUse') { step.tool = e.tool_name; step.text = summarize(e.tool_name, e.tool_input); }
     else if (ev === 'PostToolUseFailure') { step.tool = e.tool_name; step.text = 'failed: ' + short(e.error, 120); }
     else if (ev === 'UserPromptSubmit') step.text = short(e.prompt, 160);

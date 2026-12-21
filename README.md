@@ -12,7 +12,11 @@
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-13%20tools-1b2436?style=flat-square">
 </p>
 
-<p align="center"><img src="docs/deck.png" alt="The Wingman deck: lead, mid and light roles in formation, jobs as flight strips" width="900"></p>
+<p align="center"><a href="https://maxspecterzero.github.io/wingman/"><b>Website</b></a> &nbsp;|&nbsp; <a href="https://github.com/MaxSpecterZero/wingman/releases/latest"><b>Download</b></a> &nbsp;|&nbsp; <a href="#install"><b>Install</b></a></p>
+
+<p align="center"><img src="docs/mission.png" alt="The Mission page: brief the crew, pick the lead, mid and light models, follow every step" width="900"></p>
+
+<p align="center"><img src="docs/deck.png" alt="The Deck: lead, mid and light roles in formation, jobs as flight strips" width="900"></p>
 
 Wingman is a local crew manager for AI coding agents. The agent you already work with (Claude Code, Cursor, Windsurf, Gemini CLI, Codex…) stays the **lead**: it understands you, plans, does the hard parts and reviews every result. Through 13 MCP tools it hands self-contained steps to **worker models** that cost less: your ChatGPT plan through Codex, your Claude plan through Claude Code, or any OpenAI-compatible API (DeepSeek, OpenAI, OpenRouter, Groq, Gemini, Mistral, xAI, Together, a company gateway, or Ollama on your own machine).
 
@@ -28,6 +32,7 @@ Every job is checked automatically, scored by the lead, and fed into a scorecard
 - **Ask several.** The same question to up to 6 models at once, answers side by side, for second opinions on a design or a bug theory.
 - **Git and GitHub shortcuts.** Review the diff, write the commit message, draft the PR, changelog since the last tag, add tests in an isolated worktree, security audit, explain a failed GitHub Actions run, explain code, refresh docs. Each is a checked worker job.
 - **The Wing Inspector.** Automatic checks on every job (it finished, claimed changes match the disk, read-only stayed read-only, protected files untouched, schema, your test command), a daily canary exam per model, and a trust scorecard per model and task kind: trusted, watch, benched, probation.
+- **Mission home.** Type a task, pick the lead, mid and light models right in the composer, choose squad, one job or ask several, and follow every part as a foldable step row while it runs.
 - **A real cockpit.** A dashboard and desktop app with jobs as flight strips, a command palette (`Ctrl K` / `⌘ K`), Vim-style navigation and keyboard review.
 - **A CLI** with all of the above, `--json` output and shell completion for bash, zsh, fish and PowerShell.
 - **Spend caps.** Daily caps for Codex credits and API dollars; costs are estimated per job from token usage and your price table.
@@ -94,7 +99,7 @@ Wingman treats the two ways you may have Claude Code as two separate engines, ea
 - **Claude Code CLI** (`claude:`): the `claude` command you installed yourself.
 - **Claude app** (`claudeapp:`): the Claude Code that the Claude desktop app downloads and updates by itself. Wingman finds it in the app's data folder: `%APPDATA%\Claude` or the Microsoft Store package on Windows, `~/Library/Application Support/Claude` on macOS, `~/.config/Claude` on Linux. Nothing else needs installing. If the app is there but its copy isn't downloaded yet, open the app's Code tab once.
 
-The app signs in only its own chats, so its copy needs one sign-in of its own. Both engines share your `~/.claude` folder, so one sign-in covers both. Use the **Sign in** button on the Providers page or in the picker, or run:
+The Claude app keeps its sign-in to itself: its own chats are signed in, but no other program (Wingman included) can borrow that login. Claude **workers** therefore need one sign-in of their own. Both engines share your `~/.claude` folder, so one sign-in covers both, and Wingman tells you when that saved sign-in has expired. Use the **Sign in workers** button on the Providers page or in the picker, or run:
 
 ```bash
 wingman claude                 # both engines: found, version, signed in
@@ -104,6 +109,20 @@ wingman claude login --app     # opens a terminal to sign in (drop --app for the
 Both engines share the Claude lane (`maxParallelClaude`) and the same safety rails. `WINGMAN_CLAUDE` and `WINGMAN_CLAUDE_APP` point at a specific program if you need to.
 
 A key can be saved (kept in `secrets.json` in the data folder, readable only by you) or read from an environment variable (`--key-env`). Models are written as `<provider>:<model>`, for example `deepseek:deepseek-chat` or `ollama:qwen3-coder`.
+
+### The Claude chat is the lead
+
+When Wingman runs inside a Claude chat (the Claude app's Code tab or Claude Code in a terminal), that chat is already signed in and already understands your task, so it can be the lead itself:
+
+```sh
+wingman route lead host --fallback claude:opus    # "This chat" leads; Opus covers lead jobs sent from elsewhere
+```
+
+In the picker this is **This chat**, offered only for the lead role. With it:
+
+- squads started from the chat (`wingman_squad`) are planned by the chat, which keeps the high-importance parts and does the final check itself; mid and light parts go to the crew;
+- squads and lead jobs started from the app or a terminal go to the lead fallbacks, since the chat can't be called from outside;
+- the Deck, Routing and Providers pages show which chat leads and whether it is signed in. Wingman learns this from the MCP server and hooks that run inside the chat: it reads only the app's name and version, never its tokens or account details.
 
 ### Newest models
 
@@ -190,13 +209,13 @@ wingman completion powershell >> $PROFILE
 
 `wingman app` opens the cockpit: a native window on Windows (`Wingman.exe`, WebView2), a chromeless Chrome, Edge or Brave window on macOS and Linux, or your browser. The dashboard is also an installable web app (*Install Wingman* in Chrome or Edge). It lives at `http://127.0.0.1:4777/` and is protected by a per-run token.
 
-Pages: **Deck** (the formation and live flight strips), **Jobs**, **Squads**, **Ask several**, **Git & GitHub**, **Providers**, **Routing**, **Inspector**, **Chats** (per-chat on/off switches).
+Pages: **Mission** (the home: composer and live step rows), **Deck** (the formation and live flight strips), **Jobs**, **Squads**, **Ask several**, **Git & GitHub**, **Providers**, **Routing**, **Inspector**, **Chats** (per-chat on/off switches).
 
 | Keys | Action |
 |---|---|
 | `Ctrl K` / `⌘ K`, `/` | search and run any command |
-| `N` · `Shift S` | new job · new squad |
-| `G` then `D J S A G P R I C` | go to Deck, Jobs, Squads, Ask, Git, Providers, Routing, Inspector, Chats |
+| `N` · `Shift N` · `Shift S` | new mission · new job · new squad |
+| `G` then `M D J S A G P R I C` | go to Mission, Deck, Jobs, Squads, Ask, Git, Providers, Routing, Inspector, Chats |
 | `J` / `K`, `Enter` | next / previous strip, open it |
 | `A` / `R` / `B` | approve, reject, send back (in an open job) |
 | `Ctrl Enter` | send the form you are in |

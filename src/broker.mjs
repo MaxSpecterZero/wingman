@@ -17,6 +17,7 @@ import { snapshot, diffSnap } from './snapshot.mjs';
 import { inspect, scorecard, gate } from './inspector.mjs';
 import { CANARIES } from './canaries.mjs';
 import { OS, shellHint } from './platform.mjs';
+import { HOST_REF, HOST_LABEL, HOST_NOTE, isHostRef } from './host.mjs';
 import { discover, discovery, discovered, isDiscovering, isNewModel, findUpgrades, applyUpgrades } from './discover.mjs';
 
 let cfg = loadConfig();
@@ -36,6 +37,21 @@ let canaries = [];
 let state = { resets: {}, paused: {} };
 let lastActive = Date.now();
 const touch = () => { lastActive = Date.now(); };
+// Claude chats seen running Wingman's tools or hooks: session -> { kind, entry, appVersion, ownLogin, seen }
+const hosts = new Map();
+function seeHost(session, h) {
+  if (!h || typeof h !== 'object') return;
+  const id = session && session !== 'unknown' ? String(session) : 'unknown';
+  hosts.set(id, { kind: h.kind === 'app' ? 'app' : 'cli', entry: h.entry ? String(h.entry).slice(0, 40) : null, appVersion: h.appVersion ? String(h.appVersion).slice(0, 40) : null, ownLogin: !!h.ownLogin, seen: Date.now() });
+  if (hosts.size > 200) hosts.delete(hosts.keys().next().value);
+}
+/** The live host summary for the app: is a Claude chat leading right now, from the desktop app or a terminal. */
+function hostSummary() {
+  const live = [...hosts.values()].filter((h) => Date.now() - h.seen < 10 * 60e3).sort((a, b) => b.seen - a.seen);
+  const last = [...hosts.values()].sort((a, b) => b.seen - a.seen)[0] || null;
+  return { live: live.length, app: live.some((h) => h.kind === 'app'), appVersion: live.find((h) => h.appVersion)?.appVersion || last?.appVersion || null, lastSeen: last?.seen || null, ownLogin: live.some((h) => h.ownLogin) };
+}
+const leadIsHost = () => isHostRef(cfg.roles?.lead);
 const LOCAL_SESSIONS = new Set(['cli', 'app']); // the CLI and the dashboard are the user acting directly: no per-chat switch
 /** A chat that was never switched turns ON the first time Claude calls a Wingman tool in it (the user asked there).
  *  A chat switched OFF (in the app or by "wingman off") stays off until switched on again. */
@@ -57,6 +73,7 @@ const laneMax = (lane) => (lane === 'codex' ? cfg.maxParallel : lane === 'claude
 const runningCount = () => lanes.codex + lanes.claude + lanes.api;
 /** Why a model ref can't run right now, or null. */
 function notReady(ref) {
+  if (isHostRef(ref)) return 'the lead is the Claude chat that uses Wingman: it does lead work itself';
   const p = parseRef(ref);
   if (p.provider === 'codex') return hasCodex() ? null : 'Codex CLI not found';
   if (isClaudeProvider(p.provider)) return claudeNotReady(sourceOf(p.provider));
@@ -501,10 +518,16 @@ function squadChanged(s) { s.updated = Date.now(); saveSquad(s); push('squad', s
 function createSquad(body) {
   if (!body.cwd || !fs.existsSync(body.cwd)) throw httpErr(400, `cwd does not exist: ${body.cwd}`);
   if (!body.task && !body.subtasks?.length) throw httpErr(400, 'give a task (the lead model plans it) or a subtasks list');
+  // the lead is the calling Claude chat: it plans, keeps the high-importance parts and checks the result itself
+  const fromChat = !LOCAL_SESSIONS.has(body.session || 'unknown') && (body.session || 'unknown') !== 'unknown';
+  const hostLead = leadIsHost() && fromChat && body.lead !== 'model';
+  if (hostLead && !body.subtasks?.length) throw httpErr(400, 'The lead is this chat (Routing: Lead = This chat). Plan the task yourself and pass it as subtasks [{title, brief, importance, kind, write}]: high-importance parts come back to you, the rest go to mid and light.');
+  const noPlanner = leadIsHost() && !body.subtasks?.length && !(cfg.fallbacks.lead || []).some((r) => !notReady(r));
+  if (noPlanner) throw httpErr(400, 'The lead is your Claude chat, and no lead fallback is ready to plan from here. Ask Wingman from the Claude chat, write the parts yourself, or pick a lead model in the composer.');
   const s = {
     id: 's' + newId(), title: (body.title || body.task || body.subtasks[0].title || 'squad').split('\n')[0].slice(0, 120), session: body.session || 'unknown',
-    cwd: path.resolve(body.cwd), lead: body.lead === 'claude' || (!body.lead && cfg.squadLead === 'claude') ? 'claude' : 'model',
-    verify: !!body.verify, isolate: !!body.isolate, status: 'planning', created: Date.now(), jobs: [], pending: [], forYou: [], plan: null, notes: [],
+    cwd: path.resolve(body.cwd), lead: hostLead ? 'host' : body.lead === 'claude' || (!body.lead && cfg.squadLead === 'claude') ? 'claude' : 'model',
+    task: String(body.task || '').slice(0, 4000) || undefined, verify: !!body.verify, isolate: !!body.isolate, status: 'planning', created: Date.now(), jobs: [], pending: [], forYou: [], plan: null, notes: [],
   };
   squads.set(s.id, s);
   if (body.subtasks?.length) { s.status = 'running'; s.plan = 'subtasks given by the manager'; enqueueSubtasks(s, body.subtasks); }
@@ -525,7 +548,7 @@ function enqueueSubtasks(s, subs) {
   for (const t of subs.slice(0, 12)) {
     const importance = ['high', 'mid', 'low'].includes(t.importance) ? t.importance : 'mid';
     const st = { title: String(t.title || 'subtask').slice(0, 120), brief: String(t.brief || ''), importance, kind: KINDS.includes(t.kind) ? t.kind : 'other', write: !!(t.write ?? t.sandbox === 'workspace-write'), checkCmd: t.checkCmd || null, expectChanges: !!t.expectChanges, isolate: !!(t.isolate ?? s.isolate), protect: t.protect || [] };
-    if (importance === 'high' && s.lead === 'claude') s.forYou.push(st);
+    if (importance === 'high' && (s.lead === 'claude' || s.lead === 'host')) s.forYou.push(st);
     else s.pending.push(st);
   }
 }
@@ -566,7 +589,8 @@ function advanceSquadOnce(id) {
     }
     const all = s.jobs.map((x) => jobs.get(x)).filter(Boolean);
     if (!s.pending.length && all.every((j) => TERMINAL.has(j.status))) {
-      if (s.verify && !s.verifier) {
+      if (s.verify && !s.verifier && s.lead === 'host') { s.notes.push('final check: yours. The lead is this chat, so read the parts with wingman_result and check the combined work'); s.status = 'done'; s.ended = Date.now(); }
+      else if (s.verify && !s.verifier) {
         const work = all.filter((j) => !j.internal).map((j) => `## ${j.title} [${j.model}, ${j.status}]\nChanged: ${(j.changed || []).join(', ') || 'nothing'}\nReport: ${(j.final || '').slice(0, 20000)}`).join('\n\n');
         const vj = createJob({ session: s.session, squad: s.id, internal: true, title: `Verify: ${s.title}`, role: 'squad lead (verifier)', kind: 'review', tier: 'lead', sandbox: 'read-only', cwd: s.cwd,
           brief: `You are the LEAD. Your team finished the subtasks below. Check the real files with your tools: does the combined work do the task, are there conflicts or gaps between the parts? List problems with file and line, or say it is complete.\n\nPlan: ${s.plan}\n\n${work}` });
@@ -652,6 +676,7 @@ function maybeDailyCanary(ref) {
   startCanary(ref);
 }
 function startCanary(ref) {
+  if (isHostRef(ref)) throw httpErr(400, 'The lead is this chat: there is no worker to examine. Pick a model for the exam.');
   ref = parseRef(ref).ref;
   canaryQueue.push(ref);
   if (!canaryBusy) nextCanary();
@@ -751,6 +776,7 @@ function updateConfig(b) {
 function checkRef(v, where) {
   const s = String(v || '').trim();
   if (!s) throw httpErr(400, `${where}: pick a model`);
+  if (isHostRef(s)) { if (where !== 'lead') throw httpErr(400, `${where}: "This chat" can only be the lead (it is the Claude chat itself)`); return HOST_REF; }
   if (ROLES.includes(s) || s === 'auto') throw httpErr(400, `${where}: "${s}" is a role, not a model. Pick a model such as codex:gpt-6-luna, claude:sonnet or claudeapp:opus.`);
   const p = parseRef(s);
   if (!p.model) throw httpErr(400, `${where}: "${s}" has no model name after the colon`);
@@ -761,18 +787,21 @@ function checkRef(v, where) {
 const CODEX_NOTES = { 'gpt-6-luna': 'light, cheapest', 'gpt-6.1-terra': 'balanced', 'gpt-6.2-sol': 'strong', 'gpt-6.3-astra': 'strongest' };
 function modelCatalog() {
   const groups = [];
+  const hs = hostSummary();
+  groups.push({ id: 'host', label: HOST_LABEL, sub: hs.live ? (hs.app ? 'your Claude app chat, signed in' : 'your Claude Code chat, signed in') : 'the Claude chat that uses Wingman', kind: 'host', state: 'ready', leadOnly: true,
+    why: null, models: [{ id: 'chat', ref: HOST_REF, note: 'lead only: ' + HOST_NOTE }] });
   const cx = hasCodex();
   groups.push({ id: 'codex', label: 'Codex', sub: 'your ChatGPT login', kind: 'engine', state: cx ? 'ready' : 'missing', why: cx ? null : 'Install the Codex CLI (npm i -g @openai/codex), then run: codex login',
     models: codexList() });
   const cs = claudeState('cli');
   groups.push({ id: 'claude', label: 'Claude Code CLI', sub: 'the claude command you installed', kind: 'engine', engine: 'cli', state: !cs.installed ? 'missing' : cs.loggedIn === false ? 'signin' : 'ready',
-    path: cs.path, why: !cs.installed ? 'Install Claude Code (claude.com/claude-code), then run claude once to sign in' : cs.loggedIn === false ? 'Signed out. Sign in once (claude auth login): it covers the Claude app engine too' : null,
+    path: cs.path, why: !cs.installed ? 'Install Claude Code (claude.com/claude-code), then run claude once to sign in' : cs.loggedIn === false ? (cs.expired ? 'The saved sign-in for workers expired. Sign in once (wingman claude login): it covers both Claude engines' : 'Workers need one sign-in (wingman claude login): it covers both Claude engines') : null,
     models: claudeList('claude') });
   const ca = claudeState('app');
   groups.push({ id: 'claudeapp', label: 'Claude app', sub: ca.version ? `built into the Claude desktop app · Claude Code ${ca.version}` : 'the Claude desktop app (Windows, macOS, Linux)', kind: 'engine', engine: 'app',
     state: !ca.installed ? 'missing' : ca.loggedIn === false ? 'signin' : 'ready', path: ca.path, version: ca.version,
     why: !ca.installed ? (ca.appFound ? 'Open the Code tab in the Claude app once so it downloads its Claude Code' : 'Install the Claude desktop app (claude.com/download)')
-      : ca.loggedIn === false ? 'The app signs in only its own chats. Sign this engine in once (wingman claude login --app)' : null,
+      : ca.loggedIn === false ? 'Your Claude app is signed in, but it keeps that login for its own chats. Workers need one shared sign-in (wingman claude login)' + (ca.expired ? ': the saved one expired' : '') : null,
     models: claudeList('claudeapp') });
   const have = new Set();
   for (const p of listProviders()) {
@@ -860,14 +889,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && p === '/api/stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-      res.write('retry: 2000\n\n'); sse.add(res); req.on('close', () => sse.delete(res)); return;
+      res.write('retry: 2000\n\n'); res.write(`data: ${JSON.stringify({ t: 'claude', data: { claude: claudeState('cli'), claudeApp: claudeState('app') } })}\n\n`); sse.add(res); req.on('close', () => sse.delete(res)); return;
     }
     if (req.method === 'GET' && p === '/api/state') {
       const sess = url.searchParams.get('session');
       const js = [...jobs.values()].filter((j) => !sess || j.session === sess).sort((a, b) => b.created - a.created).slice(0, 300).map(summary);
       const spent = spentToday();
       return send(res, 200, {
-        version: VERSION, os: OS, codex: hasCodex(), claude: claudeState('cli'), claudeApp: claudeState('app'),
+        version: VERSION, os: OS, codex: hasCodex(), claude: claudeState('cli'), claudeApp: claudeState('app'), host: hostSummary(),
         jobs: js, squads: [...squads.values()].sort((a, b) => b.created - a.created).slice(0, 60).map(squadView), consensus: consensusRuns.slice(-20),
         steps: steps.filter((s) => !sess || s.session === sess).slice(-600), sessions: sessions(), card: card(),
         canaries: canaries.slice(-40), alerts: alerts.slice(-50), creditsToday: spent.credits, usdToday: spent.usd, cfg: publicCfg(),
@@ -915,7 +944,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, id: m[1], ...c });
       }
       const sess = req.headers['x-wingman-session'] || b.session;
-      if (req.headers['x-wingman-session']) optIn(req.headers['x-wingman-session']); else if (p !== '/api/steps') optIn(b.session);
+      if (req.headers['x-wingman-session']) optIn(req.headers['x-wingman-session']); else if (p !== '/api/steps' && p !== '/api/host') optIn(b.session);
       if (sess && !b.session) b.session = sess;
       // opens a visible terminal on this machine running `claude auth login` (the user signs in there; Wingman never sees it)
       if (p === '/api/claude/login') { const src = b.engine === 'app' ? 'app' : 'cli'; try { return send(res, 200, openClaudeLogin(src)); } catch (e) { return send(res, 400, { error: e.message }); } }
@@ -944,7 +973,8 @@ const server = http.createServer(async (req, res) => {
         openThreadInApp(j.threadId); return send(res, 200, { ok: true, thread: j.threadId, hidden: j.bridge !== 'app' });
       }
       if (p === '/api/app/open') { openApp(); return send(res, 200, { ok: true }); }
-      if (p === '/api/steps') return send(res, 200, { ok: true, recorded: addStep(b) });
+      if (p === '/api/host') { seeHost(b.session, b.host); push('host', hostSummary()); return send(res, 200, { ok: true }); }
+      if (p === '/api/steps') { if (b.host) { seeHost(b.session, b.host); delete b.host; } return send(res, 200, { ok: true, recorded: addStep(b) }); }
       if (p === '/api/canary') return send(res, 200, startCanary(b.model || cfg.roles.light));
       if (p === '/api/config') return send(res, 200, { cfg: updateConfig(b) });
       if (p === '/api/models/refresh') { await runDiscovery('by hand'); return send(res, 200, modelCatalog()); }
@@ -989,6 +1019,8 @@ server.listen(cfg.port, '127.0.0.1', () => {
   console.log(`wingman broker http://127.0.0.1:${cfg.port}`);
 });
 process.on('uncaughtException', (e) => log('UNCAUGHT', e.stack));
+// Claude sign-in is checked in the background; tell open dashboards the answer as soon as it is known.
+setTimeout(() => refreshAllClaudeAuth().then(() => push('claude', { claude: claudeState('cli'), claudeApp: claudeState('app') })).catch(() => {}), 500).unref();
 // New models: check a few seconds after start, then whenever the last check is older than modelCheckHours.
 const discoveryDue = () => { const h = Number(cfg.modelCheckHours ?? 12); const at = Date.parse(discovery().checkedAt || 0) || 0; return h > 0 && Date.now() - at > h * 3600e3; };
 setTimeout(() => { if (discoveryDue()) runDiscovery('on start').catch((e) => log('model check failed', e.message)); }, 4e3).unref();

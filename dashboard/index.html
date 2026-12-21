@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a0f1a">
+<meta name="theme-color" content="#070b15">
 <title>Wingman</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -12,18 +12,20 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <style>
 @font-face{font-family:"Geist";src:url(/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url(/fonts/BricolageGrotesque-Variable.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(/fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
   /* instrument-panel navy, two meaning-bound accents: amber = lead, cyan = wings */
-  --sky:#0a0f1a; --panel:#0f1624; --panel2:#141d2e; --raise:#1a2438; --hover:#1e2a40;
-  --rule:rgba(150,180,230,.09); --rule2:rgba(150,180,230,.16);
+  --sky:#070b15; --panel:#0c1220; --panel2:#111a2b; --raise:#17213a; --hover:#1b2742;
+  --rule:rgba(150,180,230,.08); --rule2:rgba(150,180,230,.15);
   --ink:#e8edf5; --mute:#93a1b8; --dim:#5d6b82;
   --lead:#ffb454; --lead-soft:rgba(255,180,84,.13); --wing:#4fd6e8; --wing-soft:rgba(79,214,232,.12);
   --ok:#5ad19a; --warn:#f2c14e; --bad:#ff6b6b; --run:#7aa7ff;
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
-  --f11:11px; --f12:12px; --f13:13.5px; --f15:15px; --f20:20px; --f28:28px; --f40:40px;
-  --r1:6px; --r2:10px; --r3:16px;
+  --f11:11px; --f12:12.5px; --f13:14px; --f15:15px; --f20:20px; --f28:28px; --f40:40px;
+  --r1:8px; --r2:12px; --r3:18px;
   --sans:"Geist","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --display:"Bricolage Grotesque","Geist","Segoe UI Variable Display",system-ui,sans-serif;
   --mono:"Geist Mono","Cascadia Mono","SF Mono",Menlo,Consolas,monospace;
   --ease:cubic-bezier(.2,.8,.2,1);
 }
@@ -33,7 +35,7 @@ body{background:
   radial-gradient(1200px 600px at 78% -10%,rgba(79,214,232,.07),transparent 60%),
   radial-gradient(900px 500px at 10% 110%,rgba(255,180,84,.05),transparent 60%),
   var(--sky)}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.3;
   background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px);
   background-size:48px 48px;mask-image:radial-gradient(ellipse at 60% 30%,#000 20%,transparent 75%)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -44,6 +46,7 @@ button{cursor:pointer}
 .trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 ::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:#243049;border-radius:10px;border:3px solid transparent;background-clip:padding-box} ::-webkit-scrollbar-track{background:transparent}
 [hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---------- shell ---------- */
 .app{position:relative;display:grid;grid-template-columns:220px minmax(0,1fr);height:100vh;height:100dvh}
@@ -326,6 +329,116 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
 .answer header span{margin-left:auto;color:var(--dim);font-weight:500}
 .answer .txt{padding:14px;white-space:pre-wrap;font-size:var(--f13);line-height:1.6;overflow-wrap:anywhere;max-height:520px;overflow:auto}
 
+
+/* ---------- 2.4 skin: chat-first structure, Wingman colours ---------- */
+.rail{background:rgba(7,11,21,.9);padding:var(--s4) var(--s3) var(--s3)}
+.brand{padding:2px var(--s2) var(--s3)}
+.brand b{font:780 18px/1 var(--display);letter-spacing:-.02em}
+.brand small{margin-top:3px}
+.newm{display:flex;align-items:center;gap:10px;height:40px;margin:0 0 var(--s3);padding:0 12px;border-radius:12px;border:1px solid rgba(255,180,84,.38);background:linear-gradient(180deg,rgba(255,180,84,.16),rgba(255,180,84,.05));color:var(--ink);font-weight:600;font-size:var(--f13);text-decoration:none;transition:border-color .12s,background .12s}
+.newm svg{width:16px;height:16px;color:var(--lead)}
+.newm:hover{border-color:var(--lead);background:linear-gradient(180deg,rgba(255,180,84,.22),rgba(255,180,84,.07))}
+.newm kbd{margin-left:auto;font:500 10px var(--mono);color:var(--dim);border:1px solid var(--rule2);border-radius:4px;padding:0 4px;line-height:16px}
+.nav{height:36px;border-radius:10px;font-weight:500}
+.nav[aria-current=page]{background:var(--raise);box-shadow:none}
+.nav[aria-current=page] svg{color:var(--wing)}
+.nav[data-v=mission][aria-current=page] svg{color:var(--lead)}
+.railsub{margin:var(--s4) var(--s2) 4px;font-size:var(--f11);color:var(--dim);font-weight:500}
+.recent{display:flex;flex-direction:column;gap:1px}
+.recent a,.recent button{display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:var(--f12);text-align:left;text-decoration:none;min-width:0}
+.recent a:hover,.recent button:hover{background:var(--hover);color:var(--ink)}
+.recent .sd{width:7px;height:7px;box-shadow:none}
+.recent .none{padding:2px 8px;color:var(--dim);font-size:var(--f12)}
+.top{padding:14px var(--s6);background:rgba(7,11,21,.8)}
+.top h1{font:760 22px/1.1 var(--display);letter-spacing:-.025em}
+.section>h2,.ph{font:720 18px/1.25 var(--display);letter-spacing:-.02em}
+.ph{margin:0 0 4px}
+.panel{background:var(--panel);border-color:var(--rule2)}
+.btn{height:34px;border-radius:10px;font-weight:560}
+.btn.pri{color:#04161b}
+.chip{height:22px;border-radius:999px}
+.rolecard{background:var(--panel);border-radius:var(--r3)}
+.rolecard h3{font:740 20px/1.1 var(--display);letter-spacing:-.02em}
+.role b{font:720 15px/1.2 var(--display)}
+.role b small{font-family:var(--sans)}
+.role .stat strong{font:780 26px/1 var(--display);letter-spacing:-.03em}
+.empty b{font:720 16px/1.3 var(--display);margin-bottom:6px}
+.drawer header h2{font:720 18px/1.2 var(--display);letter-spacing:-.015em}
+.pcard{background:var(--panel)}
+.pcard header b{font:700 15px/1.2 var(--display)}
+.lane h3{font:680 13px var(--display)}
+.mk-host{color:#2b1700;background:linear-gradient(180deg,#ffd08a,#ff9a2e)}
+.cl{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;align-items:baseline;font-size:var(--f12);color:var(--mute)}
+.cl b{color:var(--ink);font-weight:580}
+.cl.warn b{color:var(--warn)}
+.pcard header>.trunc>b{white-space:normal;overflow:visible;display:block;line-height:1.2}
+
+/* mission home */
+.mission{max-width:980px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
+.mhero h2{margin:0;font:800 clamp(34px,5vw,56px)/1.02 var(--display);letter-spacing:-.04em;max-width:17ch;text-wrap:balance}
+.mlede{margin:14px 0 26px;color:var(--mute);font-size:15px;line-height:1.55;max-width:64ch}
+.mlede b{color:var(--ink);font-weight:560}
+.composer{border-radius:22px;border:1px solid var(--rule2);background:linear-gradient(180deg,#101827,#0b111e);box-shadow:0 30px 80px -34px rgba(0,0,0,.8);transition:border-color .15s,box-shadow .15s}
+.composer:focus-within{border-color:rgba(79,214,232,.45);box-shadow:0 30px 80px -34px rgba(0,0,0,.8),0 0 0 4px rgba(79,214,232,.07)}
+.composer textarea{display:block;width:100%;min-height:104px;max-height:42vh;resize:vertical;border:0;background:none;outline:none;padding:20px 22px 6px;font-size:16px;line-height:1.55;color:var(--ink)}
+.composer textarea::placeholder{color:var(--dim)}
+.cmeta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 14px}
+.fchip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--rule);color:var(--dim);min-width:0;flex:1 1 260px;max-width:440px}
+.fchip:focus-within{border-color:var(--wing)}
+.fchip svg{width:14px;height:14px;flex:none}
+.fchip input{border:0;background:none;outline:none;color:var(--ink);font:500 var(--f12) var(--mono);min-width:0;flex:1;height:100%}
+.tog{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--rule);color:var(--mute);font-size:var(--f12);cursor:pointer;user-select:none}
+.tog input{accent-color:var(--wing);width:14px;height:14px;margin:0}
+.tog:has(input:checked){color:var(--ink);border-color:rgba(79,214,232,.4);background:var(--wing-soft)}
+.cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 12px 12px 14px;margin-top:12px;border-top:1px solid var(--rule)}
+.cbar .seg{border-radius:999px;padding:3px}
+.cbar .seg button{border-radius:999px;height:28px}
+.crew{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+.rchip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 5px;border-radius:999px;border:1px solid var(--rule2);background:var(--sky);font-size:var(--f12);color:var(--mute);max-width:230px;min-width:0;cursor:pointer;transition:border-color .12s}
+.rchip .mk{width:24px;height:24px;border-radius:999px;font-size:8.5px}
+.rchip b{color:var(--ink);font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rchip b.mono{font-size:var(--f11)}
+.rchip.lead{border-color:rgba(255,180,84,.42)}
+.rchip:hover,.rchip[aria-expanded=true]{border-color:var(--wing)}
+.rchip.lead:hover,.rchip.lead[aria-expanded=true]{border-color:var(--lead)}
+.rchip .warnd{width:6px;height:6px;border-radius:50%;background:var(--warn);flex:none}
+.send{margin-left:auto;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 18px;border-radius:999px;border:0;background:var(--lead);color:#2b1700;font-weight:650;font-size:var(--f13);white-space:nowrap}
+.send svg{width:16px;height:16px}
+.send:hover{filter:brightness(1.07)}
+.send:disabled{opacity:.45;cursor:default}
+.mhint{margin:12px 6px 0;color:var(--dim);font-size:var(--f12);line-height:1.55}
+.mhint b{color:var(--mute);font-weight:560}
+.mstream{margin-top:var(--s7);display:flex;flex-direction:column;gap:var(--s5)}
+.mst{margin:0;font:720 18px/1.2 var(--display);letter-spacing:-.02em}
+.msn{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 14px;padding-bottom:var(--s5);border-bottom:1px solid var(--rule)}
+.msn:last-child{border-bottom:0}
+.msn .av{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;font:700 9px var(--mono);letter-spacing:.02em;background:var(--raise);color:var(--mute)}
+.msn .av.you{background:var(--lead-soft);color:var(--lead)}
+.msn .q{margin:4px 0 4px;font-size:15px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.msn .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--dim);font-size:var(--f12)}
+.steps{grid-column:2;margin-top:12px;padding-left:12px;border-left:2px solid var(--rule2);display:flex;flex-direction:column;gap:2px;min-width:0}
+.step>summary{list-style:none;display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:38px;padding:6px 10px;border-radius:10px;cursor:pointer;font-size:var(--f13)}
+.step>summary::-webkit-details-marker{display:none}
+.step>summary:hover,.step[open]>summary{background:var(--panel2)}
+.step .sx{display:flex;align-items:baseline;gap:8px;min-width:0}
+.step .sx b{font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.step .sx .mono{color:var(--dim);font-size:var(--f11);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;min-width:0}
+.step .rt{font:600 var(--f11) var(--sans);color:var(--wing);flex:none}
+.step .rt.lead{color:var(--lead)}
+.step .sr{display:flex;align-items:center;gap:10px;color:var(--dim);font:500 var(--f11) var(--mono);white-space:nowrap}
+.step .cv{width:14px;height:14px;transition:transform .15s var(--ease)}
+.step[open] .cv{transform:rotate(90deg)}
+.sbody{padding:6px 10px 12px 34px;color:var(--mute);font-size:var(--f12);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.sd{width:10px;height:10px;border-radius:50%;background:var(--dim);display:inline-block;justify-self:center;flex:none}
+.sd.ok{background:var(--ok)} .sd.bad{background:var(--bad)} .sd.lead{background:var(--lead)} .sd.off{background:var(--raise)}
+.sd.wait{background:none;box-shadow:inset 0 0 0 2px var(--dim)}
+.sd.run{background:var(--run);box-shadow:0 0 0 0 rgba(122,167,255,.5)}
+@media (prefers-reduced-motion:no-preference){.sd.run{animation:beat 1.6s var(--ease) infinite}}
+@keyframes beat{70%{box-shadow:0 0 0 7px rgba(122,167,255,0)}100%{box-shadow:0 0 0 0 rgba(122,167,255,0)}}
+.keepr,.snote{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 10px;border-radius:10px;font-size:var(--f12)}
+.keepr{background:var(--lead-soft);color:#ffd9a6}
+.snote{color:var(--dim)}
+
 /* ---------- responsive ---------- */
 @media (max-width:1180px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.rolecards{grid-template-columns:1fr}}
 @media (max-width:980px){.formation{grid-template-columns:1fr}.formation svg.sky{max-height:230px}}
@@ -342,6 +455,18 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
   .keys{grid-template-columns:1fr}
   .tl .ev{grid-template-columns:52px minmax(0,1fr)} .tl .ev .who{grid-column:2} .tl .ev .tx{grid-column:2}
   .hide-sm{display:none}
+  .mission{padding-top:4px}
+  .mhero h2{font-size:34px}
+  .mlede{font-size:14px;margin-bottom:18px}
+  .composer textarea{padding:16px 16px 6px;min-height:92px}
+  .cbar{padding:10px}
+  .crew{order:2;flex-basis:100%}
+  .send{order:3;margin-left:0;width:100%;justify-content:center}
+  .rchip{flex:1 1 0;max-width:none;padding-right:8px}
+  .rchip>span:not(.mk){display:none}
+  .step .sr .mono-hide{display:none}
+  .step .sx .mono{display:none}
+  .sbody{padding-left:10px}
   .top .sub{display:none}
   .section>h2{flex-wrap:wrap}
   .section>h2 .hint{flex-basis:100%;order:2}
@@ -362,6 +487,8 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
       <svg viewBox="0 0 256 256" aria-hidden="true"><use href="#logo"/></svg>
       <div><b>Wingman</b><small id="ver">v2</small></div>
     </div>
+    <a class="newm" href="#mission" data-cmd="new-mission"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>New mission<kbd>N</kbd></a>
+    <a class="nav" href="#mission" data-v="mission"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h9M4 6h16M4 18h6"/><path d="m16 15 3 3 3-3M19 10v8"/></svg>Mission<kbd>G M</kbd></a>
     <a class="nav" href="#deck" data-v="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 19l8-4 8 4z"/></svg>Deck<kbd>G D</kbd></a>
     <a class="nav" href="#jobs" data-v="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="4" rx="1"/><rect x="3" y="11" width="18" height="4" rx="1"/><rect x="3" y="17" width="12" height="3" rx="1"/></svg>Jobs<span class="n" id="nJobs"></span><kbd>G J</kbd></a>
     <a class="nav" href="#squads" data-v="squads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 8 11h8zM6 13l-3 6h6zM18 13l-3 6h6z"/></svg>Squads<span class="n" id="nSquads"></span><kbd>G S</kbd></a>
@@ -372,6 +499,8 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
     <a class="nav" href="#routing" data-v="routing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h6l4 6-4 6H4M14 12h6M17 9l3 3-3 3"/></svg>Routing<kbd>G R</kbd></a>
     <a class="nav" href="#inspector" data-v="inspector"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M8.5 11l2 2 3.5-4"/></svg>Inspector<span class="n" id="nBench"></span><kbd>G I</kbd></a>
     <a class="nav" href="#chats" data-v="chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="3"/></svg>Chats<span class="n" id="nChats"></span><kbd>G C</kbd></a>
+    <div class="railsub">Recent</div>
+    <div class="recent" id="recent"></div>
     <div class="rail-foot">
       <div class="gauge"><span>Codex today</span><span id="gCr">0 / 0 cr</span><div class="bar"><i id="bCr"></i></div></div>
       <div class="gauge"><span>API today</span><span id="gUsd">$0 / $0</span><div class="bar"><i id="bUsd"></i></div></div>
@@ -386,11 +515,35 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
       <div><h1 id="title">Deck</h1><div class="sub" id="subtitle"></div></div>
       <div class="grow"></div>
       <button class="search" id="openPal" aria-label="Search and run commands"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search or run a command</span><kbd id="palKey">Ctrl K</kbd></button>
-      <button class="btn pri" data-cmd="new-job"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span class="hide-sm">New job</span></button>
+      <button class="btn pri" data-cmd="new-job"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span class="hide-sm">One job</span></button>
     </header>
 
+    <!-- MISSION -->
+    <section class="page mission" id="v-mission" hidden>
+      <div class="mhero">
+        <h2 id="mGreet">Brief the crew. Watch every step land.</h2>
+        <p class="mlede" id="mLede">Type a task, pick who leads and who builds, and follow each part as it flies.</p>
+      </div>
+      <form class="composer" id="mForm" autocomplete="off">
+        <label for="mTask" class="sr-only">Task</label>
+        <textarea id="mTask" name="task" required placeholder="Add CSV export to the reports page: a button, a /api/reports.csv endpoint with the same filters, and tests for both."></textarea>
+        <div class="cmeta">
+          <label class="fchip" title="Working folder: absolute path on this machine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><input id="mCwd" placeholder="Working folder" aria-label="Working folder" spellcheck="false"></label>
+          <label class="tog" id="mWriteWrap"><input type="checkbox" id="mWrite"> Can change files</label>
+          <label class="tog" id="mVerifyWrap"><input type="checkbox" id="mVerify" checked> Lead checks the result</label>
+        </div>
+        <div class="cbar">
+          <div class="seg" id="mMode" role="group" aria-label="Mode"><button type="button" data-m="squad" aria-pressed="true">Squad</button><button type="button" data-m="job" aria-pressed="false">One job</button><button type="button" data-m="ask" aria-pressed="false">Ask several</button></div>
+          <div class="crew" id="mCrew" role="group" aria-label="Crew"></div>
+          <button class="send" type="submit" id="mSend"><span id="mSendTxt">Launch squad</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+        </div>
+      </form>
+      <p class="mhint" id="mHint"></p>
+      <div class="mstream" id="mStream" aria-live="polite"></div>
+    </section>
+
     <!-- DECK -->
-    <section class="page" id="v-deck">
+    <section class="page" id="v-deck" hidden>
       <div class="alerts" id="alerts"></div>
       <div class="formation" id="formation"></div>
       <div class="section">
@@ -398,15 +551,15 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
         <div class="board" id="board"></div>
       </div>
       <div class="section grid2">
-        <div><h2 style="margin:0 0 12px;font-size:var(--f15);font-weight:600">Live radio</h2><div class="tl" id="timeline"></div></div>
-        <div><h2 style="margin:0 0 12px;font-size:var(--f15);font-weight:600">Squads in the air</h2><div id="deckSquads"></div></div>
+        <div><h2 class="ph" style="margin-bottom:12px">Live radio</h2><div class="tl" id="timeline"></div></div>
+        <div><h2 class="ph" style="margin-bottom:12px">Squads in the air</h2><div id="deckSquads"></div></div>
       </div>
     </section>
 
     <!-- JOBS -->
     <section class="page" id="v-jobs" hidden>
       <div class="panel" id="composer">
-        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Hand a job to a worker</h2>
+        <h2 class="ph">Hand a job to a worker</h2>
         <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">Write the brief as if the worker knows nothing else: the goal, the files, what done looks like.</p>
         <form id="jobForm" class="grid2" style="align-items:start">
           <label class="f" style="grid-column:1/-1">Brief<textarea class="in" name="brief" required placeholder="In src/utils/date.js add a formatRelative(ms) helper that returns '3 min ago' style strings, with tests in test/date.test.js. Done when npm test passes."></textarea></label>
@@ -433,7 +586,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
     <!-- SQUADS -->
     <section class="page" id="v-squads" hidden>
       <div class="panel">
-        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Launch a squad</h2>
+        <h2 class="ph">Launch a squad</h2>
         <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">The lead plans the task into parts and rates each part's importance. High-importance parts go to the lead, the middle ones to mid, simple ones to light. Parts run in parallel where they can.</p>
         <form id="squadForm" class="grid2" style="align-items:start">
           <label class="f" style="grid-column:1/-1">Task<textarea class="in" name="task" required placeholder="Add CSV export to the reports page: a button, a /api/reports.csv endpoint with the same filters, and tests for both."></textarea></label>
@@ -453,7 +606,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
     <!-- ASK -->
     <section class="page" id="v-ask" hidden>
       <div class="panel">
-        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Ask several models the same question</h2>
+        <h2 class="ph">Ask several models the same question</h2>
         <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">Each model answers on its own, without seeing the others. Good for design choices, risky changes and second opinions.</p>
         <form id="askForm" class="grid2" style="align-items:start">
           <label class="f" style="grid-column:1/-1">Question<textarea class="in" name="question" required placeholder="Should this service keep sessions in Redis or in signed cookies? We run 3 instances behind a load balancer."></textarea></label>
@@ -488,7 +641,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
     <section class="page" id="v-providers" hidden>
       <div class="pcards" id="provCards"></div>
       <div class="section panel">
-        <h2 style="margin:0 0 4px;font-size:var(--f15);font-weight:620">Connect a model provider</h2>
+        <h2 class="ph">Connect a model provider</h2>
         <p class="mute" style="margin:0 0 var(--s4);font-size:var(--f12)">Any endpoint that speaks the OpenAI chat-completions protocol works: hosted APIs, gateways like OpenRouter or LiteLLM, and local servers like Ollama or LM Studio. Keys stay on this machine, in a private file or an environment variable.</p>
         <div class="presets" id="presets"></div>
         <form id="provForm" class="grid2" style="margin-top:var(--s4);align-items:start">
@@ -512,7 +665,7 @@ pre.out{margin:0;padding:var(--s3);background:var(--sky);border:1px solid var(--
         <div class="tablewrap"><table class="matrix" id="matrix"></table></div>
       </div>
       <div class="section panel">
-        <h2 style="margin:0 0 var(--s4);font-size:var(--f15);font-weight:620">Limits</h2>
+        <h2 class="ph" style="margin-bottom:var(--s4)">Limits</h2>
         <form id="limitsForm" class="grid3">
           <label class="f">Codex credits per day<input class="in mono" type="number" min="0" step="1" name="dailyCreditCap"></label>
           <label class="f">API spend per day (USD)<input class="in mono" type="number" min="0" step="0.5" name="dailyUsdCap"></label>
@@ -581,6 +734,7 @@ const AIR = ['running', 'checking'], REVIEW = ['done', 'failed-check'], BAD = ['
 const STATUS_TXT = { queued: 'Waiting', running: 'Working', checking: 'Checking', done: 'Needs review', 'failed-check': 'Checks failed', approved: 'Approved', rejected: 'Rejected', failed: 'Failed', lost: 'Lost', cancelled: 'Cancelled' };
 const RECIPE_CLI = { 'review-diff': 'review', 'commit-message': 'commit', 'pr-summary': 'pr', changelog: 'changelog', 'write-tests': 'tests', 'security-audit': 'audit', 'explain-ci': 'ci', 'explain-code': 'explain', docs: 'docs' };
 const VIEWS = {
+  mission: ['Mission', 'Type a task, pick the crew, watch every step'],
   deck: ['Deck', 'Your lead AI, its wings and everything in the air'],
   jobs: ['Jobs', 'Single steps handed to a worker model'],
   squads: ['Squads', 'One task, planned by the lead and split across the crew'],
@@ -607,21 +761,22 @@ const remember = (k, v) => { try { if (v === undefined) return localStorage.getI
 
 // ---------- navigation ----------
 function go(v, push = true) {
-  if (!VIEWS[v]) v = 'deck';
+  if (!VIEWS[v]) v = 'mission';
   view = v;
   for (const id of Object.keys(VIEWS)) $('#v-' + id).hidden = id !== v;
   for (const a of $$('.nav[data-v]')) { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   $('#title').textContent = VIEWS[v][0]; $('#subtitle').textContent = VIEWS[v][1];
-  document.title = v === 'deck' ? 'Wingman' : VIEWS[v][0] + ' · Wingman';
+  document.title = v === 'mission' ? 'Wingman' : VIEWS[v][0] + ' · Wingman';
   if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
   $('#rail').classList.remove('show');
   $('#main').scrollTop = 0;
   if (v === 'providers') loadProviders();
   if (v === 'chats') loadChats();
+  if (v === 'mission') setTimeout(() => { if (!matchMedia('(pointer:coarse)').matches) $('#mTask').focus({ preventScroll: true }); }, 30);
   if (v === 'git' && $('#repo').value && !$('#gitOut').dataset.loaded) gitView('status');
   render();
 }
-window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'deck', false));
+window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'mission', false));
 
 // ---------- data ----------
 async function load() {
@@ -649,6 +804,8 @@ function connect() {
     else if (t === 'providers') { S.providers = data; fillStatic(); if (CAT.groups.length) loadCatalog(); }
     else if (t === 'models') { if (CAT.groups.length) { CAT.discovery = data; loadCatalog(); } }
     else if (t === 'consensus') { const i = (S.consensus ||= []).findIndex((c) => c.id === data.id); if (i >= 0) S.consensus[i] = data; else S.consensus.push(data); }
+    else if (t === 'host') S.host = data;
+    else if (t === 'claude') { S.claude = data.claude; S.claudeApp = data.claudeApp; if (CAT.groups.length) loadCatalog(); }
     else if (t === 'chats') { if (view === 'chats') loadChats(); return; }
     schedule();
   };
@@ -658,7 +815,8 @@ const visibleJobs = () => S.jobs.filter((j) => !j.internal);
 
 // ---------- render ----------
 function render() {
-  renderGauges(); renderCounts();
+  renderGauges(); renderCounts(); renderRecent();
+  if (view === 'mission') renderMission();
   if (view === 'deck') { renderAlerts(); renderFormation(); renderBoard(); renderTimeline(); renderSquads('#deckSquads', true); }
   if (view === 'jobs') renderJobs();
   if (view === 'squads') renderSquads('#squadList');
@@ -695,7 +853,7 @@ function renderFormation() {
   const busy = (r) => js.filter((j) => ROLE_OF(j) === r && AIR.includes(j.status)).length;
   const today = (r) => js.filter((j) => ROLE_OF(j) === r && Date.now() - j.created < 864e5);
   const spend = (list) => { const u = list.reduce((a, j) => a + (j.usd || 0), 0), c = list.reduce((a, j) => a + (j.credits || 0), 0); return [c ? c.toFixed(2) + ' cr' : '', u ? '$' + u.toFixed(3) : ''].filter(Boolean).join(' + ') || 'nothing spent'; };
-  const short = (ref) => String(ref || '–').replace(/^codex:/, '');
+  const short = (ref) => isHost(ref) ? 'This chat' : String(ref || '–').replace(/^codex:/, '');
   const ship = (x, y, r, w) => {
     const n = busy(r), g = r === 'lead' ? 'url(#gLead)' : 'url(#gWing)', c = r === 'lead' ? '#ffb454' : '#4fd6e8';
     return `<g class="ship ${n ? '' : 'idle'}" data-go="routing" transform="translate(${x} ${y})">
@@ -706,16 +864,16 @@ function renderFormation() {
       ${n ? `<text x="${w * 1.25}" y="31" fill="${c}" font-size="12" font-weight="560">${n} working</text>` : ''}
     </g>`;
   };
-  const claudeLead = S.cfg.squadLead === 'claude';
+  const claudeLead = S.cfg.squadLead === 'claude', hostLead = isHost(roles.lead);
   $('#formation').innerHTML = `
     <svg class="sky" viewBox="0 0 560 300" role="img" aria-label="Formation: lead ${esc(roles.lead)}, mid ${esc(roles.mid)}, light ${esc(roles.light)}">
       <path d="M280 40 L120 190 M280 40 L440 190" stroke="rgba(150,180,230,.12)" stroke-width="1" stroke-dasharray="4 6" fill="none"/>
       ${ship(250, 70, 'lead', 26)}${ship(90, 200, 'mid', 20)}${ship(410, 200, 'light', 20)}
     </svg>
     <div class="roles">
-      ${['lead', 'mid', 'light'].map((r) => { const t = today(r); return `<div class="role ${r}"><span class="tick"></span><div><b>${r === 'lead' ? 'Lead<small>the important jobs</small>' : r === 'mid' ? 'Mid<small>everyday building</small>' : 'Light<small>quick, cheap work</small>'}</b><span class="model">${esc(roles[r] || '–')}</span><span class="sub">${S.cfg.fallbacks?.[r]?.length ? 'then ' + esc(S.cfg.fallbacks[r].join(', ')) + ', ' : ''}${spend(t)} today</span></div><div class="stat"><strong>${t.length}</strong>jobs today</div></div>`; }).join('')}
+      ${['lead', 'mid', 'light'].map((r) => { const t = today(r); return `<div class="role ${r}"><span class="tick"></span><div><b>${r === 'lead' ? 'Lead<small>the important jobs</small>' : r === 'mid' ? 'Mid<small>everyday building</small>' : 'Light<small>quick, cheap work</small>'}</b><span class="model">${esc(isHost(roles[r]) ? 'This chat: your Claude chat' : roles[r] || '–')}</span><span class="sub">${S.cfg.fallbacks?.[r]?.length ? 'then ' + esc(S.cfg.fallbacks[r].join(', ')) + ', ' : ''}${spend(t)} today</span></div><div class="stat"><strong>${t.length}</strong>jobs today</div></div>`; }).join('')}
     </div>
-    <div class="caption"><span>Squads are planned by <b>${claudeLead ? 'Claude' : 'the lead model'}</b></span><span><b>${S.running || 0}</b> working, <b>${S.queued || 0}</b> waiting</span><span>Providers ready: <b>${(S.providers || []).filter((p) => p.enabled && p.hasKey).map((p) => esc(p.id)).join(', ') || 'none yet'}</b></span><a class="btn ghost" style="margin-left:auto;height:26px" href="#routing">Change the crew</a></div>`;
+    <div class="caption"><span>Squads are planned by <b>${hostLead ? 'your Claude chat' + (S.host?.live ? ' (signed in)' : '') : claudeLead ? 'Claude' : 'the lead model'}</b></span><span><b>${S.running || 0}</b> working, <b>${S.queued || 0}</b> waiting</span><span>Providers ready: <b>${(S.providers || []).filter((p) => p.enabled && p.hasKey).map((p) => esc(p.id)).join(', ') || 'none yet'}</b></span><a class="btn ghost" style="margin-left:auto;height:26px" href="#routing">Change the crew</a></div>`;
   for (const g of $$('#formation .ship')) g.addEventListener('click', () => go('routing'));
 }
 
@@ -755,10 +913,10 @@ function renderSquads(sel, compact) {
     const js = (s.jobsInfo || []).filter((j) => !j.internal || !compact);
     return `<div class="panel tight" style="margin-bottom:var(--s3)">
       <div class="row" style="gap:10px"><b class="trunc" style="flex:1;min-width:0">${esc(s.title)}</b><span class="chip ${s.status === 'done' ? 'ok' : s.status === 'failed' ? 'bad' : 'run'}">${esc(s.status)}</span>${!compact && !['done', 'failed', 'cancelled'].includes(s.status) ? `<button class="btn ghost danger" data-squad-cancel="${esc(s.id)}">Cancel</button>` : ''}</div>
-      <div class="dim mono" style="font-size:11px;margin:4px 0 10px">${esc(s.id)}, planned by ${s.lead === 'claude' ? 'Claude' : 'the lead model'}, ${ago(s.created)}</div>
+      <div class="dim mono" style="font-size:11px;margin:4px 0 10px">${esc(s.id)}, planned by ${s.lead === 'host' ? 'this chat' : s.lead === 'claude' ? 'Claude' : 'the lead model'}, ${ago(s.created)}</div>
       ${s.plan && !compact ? `<p class="mute" style="margin:0 0 10px;font-size:12px">${esc(s.plan)}</p>` : ''}
       <div style="display:flex;flex-direction:column;gap:6px">${js.map((j) => { const full = S.jobs.find((x) => x.id === j.id) || j; return strip({ ...full, title: full.title || j.title }); }).join('') || '<span class="dim" style="font-size:12px">Planning…</span>'}</div>
-      ${s.forYou?.length ? `<div class="alert" style="margin-top:10px">Kept for Claude (high importance): ${esc(s.forYou.map((t) => t.title).join(', '))}</div>` : ''}
+      ${s.forYou?.length ? `<div class="alert" style="margin-top:10px">Kept for ${s.lead === 'host' ? 'this chat' : 'Claude'} (high importance): ${esc(s.forYou.map((t) => t.title).join(', '))}</div>` : ''}
     </div>`;
   }).join('');
 }
@@ -818,20 +976,25 @@ const CLAUDE_ENGINES = [
   { id: 'claudeapp', key: 'claudeApp', engine: 'app', mark: 'CA', name: 'Claude app', missing: 'Claude desktop app not found', install: 'Install the Claude desktop app (claude.com/download) for Windows, macOS or Linux' },
 ];
 function claudeCards() {
+  const H = S.host || {};
   return CLAUDE_ENGINES.map((E) => {
-    const c = S[E.key] || {}, ok = c.installed && c.loggedIn !== false;
-    const st = !c.installed ? ['warn', E.engine === 'app' && c.appFound ? 'open its Code tab' : 'missing'] : c.loggedIn === false ? ['warn', 'sign in'] : ['ok', c.loggedIn ? 'ready' : 'found'];
+    const c = S[E.key] || {}, ok = c.installed && c.loggedIn === true;
+    const chatHere = !!H.live && (E.engine === 'app' ? !!H.app : !H.app);
+    const st = !c.installed ? ['warn', E.engine === 'app' && c.appFound ? 'open its Code tab' : 'missing'] : ok ? ['ok', 'ready'] : chatHere ? ['ok', 'chat signed in'] : c.loggedIn === false ? ['warn', c.expired ? 'sign-in expired' : 'sign in'] : ['ok', 'found'];
     const g = CAT.groups.find((x) => x.id === E.id);
     const models = (g?.models || []).map((m) => m.id);
     const sub = !c.installed ? (E.engine === 'app' && c.appFound ? 'App found; its Claude Code is not downloaded yet' : E.missing)
-      : (E.engine === 'app' ? `Desktop app${c.version ? ', Claude Code ' + c.version : ''}` : 'Your installed claude command') + (c.loggedIn && c.method && c.method !== 'none' ? ', ' + c.method : '');
-    const foot = !c.installed ? (E.engine === 'app' && c.appFound ? 'Open the Code tab in the Claude app once so it downloads its Claude Code.' : E.install)
-      : ok ? `Pick <code>${E.id}:sonnet</code> or <code>${E.id}:opus</code> on the Routing page.`
-        : `Signed out. One sign-in covers both Claude engines.`;
+      : (E.engine === 'app' ? `Desktop app${H.app && H.appVersion ? ' ' + H.appVersion : ''}${c.version ? ', Claude Code ' + c.version : ''}` : 'Your installed claude command') + (c.loggedIn && c.method && c.method !== 'none' ? ', ' + c.method : '');
+    const lines = [];
+    if (chatHere) lines.push(`<div class="cl"><i class="sd ok"></i><span><b>Your chat${E.engine === 'app' ? ' in the Claude app' : ''} is signed in</b> and leads: it plans, keeps the important parts and checks the result.</span></div>`);
+    if (c.installed) lines.push(ok ? `<div class="cl"><i class="sd ok"></i><span><b>Workers are signed in.</b> Pick <code>${E.id}:sonnet</code> or <code>${E.id}:opus</code> for mid, light or a fallback.</span></div>`
+      : `<div class="cl warn"><i class="sd wait"></i><span><b>Workers: ${c.expired ? 'the saved sign-in expired' : 'not signed in yet'}.</b> ${E.engine === 'app' ? 'The app keeps its login for its own chats, so Claude workers use one shared sign-in.' : 'One sign-in covers both Claude engines.'}</span></div>`);
+    const foot = !c.installed ? (E.engine === 'app' && c.appFound ? 'Open the Code tab in the Claude app once so it downloads its Claude Code.' : E.install) : ok ? '' : 'Opens the Claude sign-in page once; both engines use it.';
     return `<div class="pcard ${E.id}">
     <header><span class="mark mk-${E.id}">${E.mark}</span><div class="trunc"><b>${E.name}</b><small class="trunc" title="${esc(c.path || '')}">${esc(sub)}</small></div><span style="margin-left:auto" class="chip ${st[0]}">${esc(st[1])}</span></header>
+    ${lines.join('')}
     <div class="models">${models.length ? models.slice(0, 8).map((m) => `<code>${esc(m)}</code>`).join('') : '<code>opus</code><code>sonnet</code><code>haiku</code>'}</div>
-    <footer><span class="dim" style="font-size:12px">${foot}</span>${c.installed && c.loggedIn !== true ? `<button class="btn" data-clogin="${E.engine}">Sign in</button>` : ''}</footer>
+    <footer><span class="dim" style="font-size:12px;flex:1">${foot}</span>${c.installed && c.loggedIn !== true ? `<button class="btn" data-clogin="${E.engine}">Sign in workers</button>` : ''}</footer>
   </div>`;
   }).join('');
 }
@@ -861,14 +1024,14 @@ const ROLE_NAME = { lead: 'Lead', mid: 'Mid', light: 'Light' };
 function renderRouting(force) {
   const c = S.cfg; if (!c) return;
   if (!CAT.groups.length && !CAT.loading) loadCatalog();
-  const desc = { lead: 'Important, hard or risky work: reviews, features, plans and the final check of a squad.', mid: 'The middle-level bulk: tests, refactors, boilerplate, UI work.', light: 'Quick and cheap: search, summaries, data and docs.' };
+  const desc = { lead: isHost(c.roles?.lead) ? 'Your Claude chat leads: it plans squads, keeps the important parts and checks the result. Lead jobs sent from here go to the fallbacks below.' : 'Important, hard or risky work: reviews, features, plans and the final check of a squad.', mid: 'The middle-level bulk: tests, refactors, boilerplate, UI work.', light: 'Quick and cheap: search, summaries, data and docs.' };
   const kinds = c.kinds || Object.keys(c.routing || {});
   const html = ['lead', 'mid', 'light'].map((r) => {
     const n = kinds.filter((k) => c.routing?.[k] === r).length;
     const fbs = c.fallbacks?.[r] || [];
     return `<section class="rolecard ${r}" data-role="${r}"><header><h3>${ROLE_NAME[r]}</h3><span class="chip ${r}">${n} kind${n === 1 ? '' : 's'} of task</span></header><p>${desc[r]}</p>
       <div class="fld"><span class="lbl" id="lbl-${r}">Model</span>${pickBtn(c.roles?.[r], `data-pick="role" data-role="${r}" aria-labelledby="lbl-${r}"`)}${upFor(r, -1).map((u) => `<button type="button" class="upg" aria-label="Switch ${r} to the newer ${esc(refParts(u.to).model)}" data-upg='${esc(JSON.stringify(u))}'>Newer version out: <span class="mono">${esc(refParts(u.to).model)}</span>. Switch to it</button>`).join('')}</div>
-      <div class="fld eff"><label class="lbl" for="eff-${r}">Thinking</label><select id="eff-${r}" data-eff="${r}">${EFFORTS.map(([v, t]) => `<option value="${v}" ${(c.roleEffort?.[r] || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><small>${refParts(c.roles?.[r]).pid === 'codex' ? 'Codex reasoning effort' : 'Claude and gateway models think at their own level'}</small></div>
+      <div class="fld eff"><label class="lbl" for="eff-${r}">Thinking</label><select id="eff-${r}" data-eff="${r}">${EFFORTS.map(([v, t]) => `<option value="${v}" ${(c.roleEffort?.[r] || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><small>${isHost(c.roles?.[r]) ? 'Your chat thinks at its own level; this applies to the fallbacks' : refParts(c.roles?.[r]).pid === 'codex' ? 'Codex reasoning effort' : 'Claude and gateway models think at their own level'}</small></div>
       <div class="fld"><span class="lbl">If it fails or hits a limit, try in this order</span><div class="fbs">${fbs.map((x, i) => { const p = refParts(x); const iss = refIssue(x); return `<span class="fb${iss ? ' nr' : ''}" title="${esc(x + (iss ? ': ' + iss : ''))}"><i>${i + 1}</i><span class="mk sm mk-${esc(p.pid)}">${esc(markOf(p.pid))}</span><span class="mono">${esc(x)}</span><button type="button" data-fbdel="${r}" data-i="${i}" aria-label="Remove fallback ${esc(x)}">×</button></span>`; }).join('')}<button type="button" class="addfb" data-pick="fallback" data-role="${r}" aria-haspopup="dialog">+ Add fallback</button></div></div></section>`;
   }).join('');
   renderModelNews();
@@ -884,13 +1047,16 @@ const EFFORTS = [['auto', 'As in your own Codex'], ['low', 'Low'], ['medium', 'M
 let CAT = { groups: [] }, PK = null, pickNote = '';
 /** null when the ref can run now, else a short reason (sign in, needs key, off, unknown). */
 function refIssue(ref) {
+  const { pid } = refParts(ref);
+  const live = pid === 'claude' ? S.claude : pid === 'claudeapp' ? S.claudeApp : null;
+  if (live && live.installed && live.loggedIn === false) return live.expired ? 'workers sign-in expired: wingman claude login' : 'workers need one sign-in: wingman claude login';
   if (!CAT.groups.length) return null;
-  const { pid } = refParts(ref), g = CAT.groups.find((x) => x.id === pid && x.kind !== 'preset');
+  const g = CAT.groups.find((x) => x.id === pid && x.kind !== 'preset');
   if (!g) return CAT.groups.some((x) => x.id === pid) ? 'Not connected yet' : 'Unknown provider';
   return g.state === 'ready' ? null : g.why || (PSTATE[g.state] || [])[1] || g.state;
 }
 const PSTATE = { ready: ['ok', 'Ready'], signin: ['warn', 'Sign in'], nokey: ['warn', 'Needs key'], off: ['', 'Off'], missing: ['warn', 'Not installed'], add: ['', 'Connect'] };
-const markOf = (id, label) => ({ codex: 'CX', claude: 'CC', claudeapp: 'CA' })[id] || initials(label || CAT.groups.find((g) => g.id === id)?.label || id);
+const markOf = (id, label) => ({ codex: 'CX', claude: 'CC', claudeapp: 'CA', host: 'YOU' })[id] || initials(label || CAT.groups.find((g) => g.id === id)?.label || id);
 function refParts(ref) { const s = String(ref || ''); const i = s.indexOf(':'); return i > 0 && !/^gpt-[\w.-]+$/.test(s) ? { pid: s.slice(0, i), model: s.slice(i + 1) } : { pid: 'codex', model: s }; }
 const upFor = (role, index) => (CAT.discovery?.upgrades || []).filter((u) => u.role === role && (index == null || u.index === index));
 const SRC_NAME = { codex: 'Codex', claude: 'Claude (CLI and app)' };
@@ -940,6 +1106,7 @@ async function loadCatalog(fresh) {
   return CAT;
 }
 function pickBtn(ref, attrs, compact) {
+  if (isHost(ref)) return `<button type="button" class="mpick${compact ? ' compact' : ''}" aria-haspopup="dialog" aria-expanded="false" ${attrs}><span class="mk mk-host">YOU</span><span class="mt"><b>This chat</b>${compact ? '' : `<small>${esc(S.host?.live ? (S.host.app ? 'your Claude app chat, signed in' : 'your Claude Code chat, signed in') : 'the Claude chat that uses Wingman')}</small>`}</span><span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>`;
   const { pid, model } = refParts(ref);
   const g = CAT.groups.find((x) => x.id === pid && x.kind !== 'preset'), m = g?.models.find((x) => x.ref === `${pid}:${model}`);
   const st = !ref ? null : g ? (g.state === 'ready' ? null : PSTATE[g.state]) : CAT.groups.length ? ['bad', 'Unknown'] : null;
@@ -988,6 +1155,7 @@ function renderPicker() {
   let hiddenPresets = 0;
   for (const g of CAT.groups) {
     if (g.kind === 'preset' && !q && !PK.more) { hiddenPresets++; continue; }
+    if (g.leadOnly && !PK.lead) continue;
     const hitGroup = q && (g.label + ' ' + g.id).toLowerCase().includes(q);
     const live = q ? (g.more || []).filter((m) => (m.ref + ' ' + (m.note || '')).toLowerCase().includes(q)).slice(0, 25) : (g.more || []).filter((m) => m.isNew).slice(0, 6);
     const ms = [...g.models.filter((m) => !q || hitGroup || (m.ref + ' ' + (m.note || '')).toLowerCase().includes(q)), ...live];
@@ -1063,8 +1231,16 @@ async function saveConnect(fetchOnly) {
     api('POST', `/api/providers/${id}/test`, {}).then((t) => { if (t && t.ok === false) toast(`${id}: ${t.error || 'test call failed'}`, true); }).catch(() => {});
   } catch (e) { toast(e.message, true); }
 }
+function pickRole(anchor, r) {
+  openPicker(anchor, { title: `${ROLE_NAME[r]}: who does this work`, current: S.cfg.roles[r], lead: r === 'lead', onPick: (ref) => {
+    const roles = { ...S.cfg.roles, [r]: ref }, patch = { roles };
+    // the chat leads: keep the model it replaces first in the lead fallbacks, so lead jobs sent from the app still have a model
+    if (r === 'lead' && isHost(ref) && S.cfg.roles.lead && !isHost(S.cfg.roles.lead) && !(S.cfg.fallbacks?.lead || []).includes(S.cfg.roles.lead)) patch.fallbacks = { ...S.cfg.fallbacks, lead: [S.cfg.roles.lead, ...(S.cfg.fallbacks?.lead || [])] };
+    saveRoles(patch, (c) => `${ROLE_NAME[r]} is now ${isHost(c.roles[r]) ? 'this chat' : c.roles[r]}`);
+  } });
+}
 async function saveRoles(patch, msg) {
-  try { const r = await api('POST', '/api/config', patch); S.cfg = r.cfg; renderRouting(true); toast(msg(r.cfg) + (pickNote ? '. ' + pickNote : '')); pickNote = ''; } catch (e) { toast(e.message, true); }
+  try { const r = await api('POST', '/api/config', patch); S.cfg = r.cfg; renderRouting(true); if (view === 'mission') renderMission(); toast(msg(r.cfg) + (pickNote ? '. ' + pickNote : '')); pickNote = ''; } catch (e) { toast(e.message, true); }
 }
 function modelRefs() {
   const out = ['lead', 'mid', 'light', ...CAT.groups.filter((g) => g.kind !== 'preset').flatMap((g) => g.models.map((m) => m.ref))];
@@ -1120,10 +1296,115 @@ async function runRecipe(id) {
   try { const r = await api('POST', '/api/recipes/' + id, { cwd: repo, session: SESSION }); toast(`Started ${id} as job ${r.id} on ${r.tier}`); openDrawer(r.id); } catch (e) { toast(e.message, true); }
 }
 
+// ---------- mission home ----------
+const isHost = (ref) => /^host(:|$)/.test(String(ref || ''));
+let mMode = ['squad', 'job', 'ask'].includes(remember('mode')) ? remember('mode') : 'squad';
+const DOT = (st) => AIR.includes(st) || st === 'planning' || st === 'running' ? 'run' : st === 'queued' ? 'wait' : BAD.includes(st) ? 'bad' : st === 'cancelled' ? 'off' : 'ok';
+const CHEV = '<svg class="cv" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>';
+const readyLeadFallback = () => (S.cfg.fallbacks?.lead || []).find((x) => !isHost(x) && !refIssue(x));
+function askModels() { const lead = S.cfg.roles?.lead; return [isHost(lead) ? readyLeadFallback() || 'light' : 'lead', 'mid']; }
+function renderCrew() {
+  const roles = S.cfg.roles || {};
+  const html = ['lead', 'mid', 'light'].map((r) => {
+    const ref = roles[r], p = refParts(ref), host = isHost(ref), iss = host ? null : refIssue(ref);
+    return `<button type="button" class="rchip ${r}" data-mrole="${r}" aria-haspopup="dialog" aria-expanded="false" aria-label="${ROLE_NAME[r]}: ${esc(host ? 'this chat' : ref || 'none')}. Change" title="${esc(ROLE_NAME[r] + ': ' + (host ? 'this chat' : ref || 'none') + (iss ? ' (' + iss + ')' : ''))}"><span class="mk mk-${esc(host ? 'host' : p.pid)}">${esc(host ? 'YOU' : markOf(p.pid))}</span><span>${ROLE_NAME[r]}</span><b class="${host ? '' : 'mono'}">${esc(host ? 'This chat' : p.model || 'pick')}</b>${iss ? '<i class="warnd" aria-hidden="true"></i>' : ''}</button>`;
+  }).join('');
+  const el = $('#mCrew');
+  if (el.dataset.h !== html && !(PK && el.contains(PK.anchor))) { el.innerHTML = html; el.dataset.h = html; }
+}
+function mHint() {
+  const roles = S.cfg.roles || {}, H = S.host || {}, host = isHost(roles.lead), fb = readyLeadFallback();
+  const who = H.live ? (H.app ? 'your chat in the Claude app (signed in)' : 'your Claude Code chat') : 'the Claude chat that uses Wingman';
+  const txt = {
+    squad: host ? `<b>Lead: ${who}.</b> Squads started inside that chat are planned by it, and it keeps the important parts. From here, ${fb ? `<span class="mono">${esc(fb)}</span> plans` : (S.cfg.fallbacks?.lead || []).length ? `the lead fallback plans once it is ready (${esc(refIssue(S.cfg.fallbacks.lead[0]) || 'not ready')})` : 'a lead fallback plans: add one on Routing'}; mid and light build.` : `<b>The lead (${esc(roles.lead || 'none')}) plans</b> and rates each part; high parts go to the lead, the rest to mid and light, in parallel where they can.`,
+    job: '<b>One worker</b>, picked by kind as on Routing. It changes files only when you allow it.',
+    ask: `<b>${esc(askModels().join(' and '))}</b> answer on their own, without seeing each other. Good for design choices and second opinions.`,
+  }[mMode];
+  if ($('#mHint').innerHTML !== txt) $('#mHint').innerHTML = txt;
+  $('#mLede').innerHTML = host ? `<b>Your Claude chat leads.</b> It plans, keeps the important parts and checks the result; the crew builds the rest. Type a task, pick who builds, and follow each part as it flies.` : 'Type a task, pick who leads and who builds, and follow each part as it flies.';
+}
+function setMode(m) {
+  mMode = m; remember('mode', m);
+  $$('#mMode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+  $('#mSendTxt').textContent = { squad: 'Launch squad', job: 'Send job', ask: 'Ask' }[m];
+  $('#mVerifyWrap').hidden = m !== 'squad'; $('#mWriteWrap').hidden = m !== 'job';
+  $('#mTask').placeholder = { squad: 'Add CSV export to the reports page: a button, a /api/reports.csv endpoint with the same filters, and tests for both.', job: 'In src/utils/date.js add a formatRelative(ms) helper with tests in test/date.test.js. Done when npm test passes.', ask: 'Should this service keep sessions in Redis or in signed cookies? We run 3 instances behind a load balancer.' }[m];
+  mHint();
+}
+function stepRow(key, dot, title, sub, right, body, role) {
+  return `<details class="step" data-k="${esc(key)}"><summary><i class="sd ${dot}"></i><span class="sx">${role ? `<span class="rt ${role}">${ROLE_NAME[role] || esc(role)}</span>` : ''}<b>${esc(title)}</b>${sub ? `<span class="mono">${esc(sub)}</span>` : ''}</span><span class="sr">${right || ''}${CHEV}</span></summary><div class="sbody">${body}</div></details>`;
+}
+const openBtn = (id, txt) => `<button type="button" class="lnk" data-job="${esc(id)}">${txt || 'Open job ' + esc(id)}</button>`;
+function jobRow(f) {
+  const air = AIR.includes(f.status), last = f.lastEvent?.text;
+  return stepRow(f.id, DOT(f.status), f.title, f.model, `<span class="st-${esc(f.status)}">${STATUS_TXT[f.status] || esc(f.status)}</span><span class="mono-hide">${air ? dur(f.started || f.created) : money(f)}</span>`,
+    `${last ? esc(last) + '\n' : ''}${f.check && !f.check.ok ? 'Checks failed: ' + esc(f.check.failed.join('; ')) + '\n' : ''}${openBtn(f.id)}`, ROLE_OF(f));
+}
+function missionHtml(it) {
+  const av = (sess) => sess === 'app' ? '<span class="av you">YOU</span>' : sess === 'cli' ? '<span class="av">CLI</span>' : '<span class="av">CC</span>';
+  if (it.k === 'squad') {
+    const s = it.s, js = s.jobsInfo || [], rows = [];
+    const plan = js.find((j) => j.internal && j.kind === 'plan');
+    const who = s.lead === 'host' ? 'this chat' : s.lead === 'claude' ? 'Claude' : 'the lead model';
+    rows.push(stepRow(s.id + ':plan', s.status === 'planning' ? 'run' : s.status === 'failed' && !s.plan ? 'bad' : 'ok', 'Plan', s.lead === 'host' ? 'this chat' : plan?.model || '', s.status === 'planning' ? 'planning' : '',
+      esc(s.plan || (s.status === 'planning' ? 'The lead is reading the code and splitting the task into parts.' : 'No plan text.')) + (plan ? '\n' + openBtn(plan.id, 'Open the plan job') : ''), 'lead'));
+    for (const j of js.filter((x) => !(x.internal && x.kind === 'plan'))) rows.push(jobRow({ ...j, ...(S.jobs.find((x) => x.id === j.id) || {}) }));
+    if (s.forYou?.length) rows.push(`<div class="keepr"><i class="sd lead"></i><span>Kept for ${s.lead === 'host' ? 'this chat' : 'Claude'} (high importance): ${esc(s.forYou.map((t) => t.title).join(', '))}</span></div>`);
+    for (const n of (s.notes || []).slice(-2)) rows.push(`<div class="snote"><i class="sd off"></i><span>${esc(n)}</span></div>`);
+    return `<article class="msn">${av(s.session)}<div><p class="q">${esc(s.task || s.title)}</p><div class="meta"><span class="chip ${s.status === 'done' ? 'ok' : s.status === 'failed' ? 'bad' : s.status === 'cancelled' ? '' : 'run'}">${esc(s.status)}</span><span>Squad ${esc(s.id)}, planned by ${who}, ${ago(s.created)}</span>${!['done', 'failed', 'cancelled'].includes(s.status) ? `<button type="button" class="lnk" data-squad-cancel="${esc(s.id)}">Cancel</button>` : ''}</div></div><div class="steps">${rows.join('')}</div></article>`;
+  }
+  if (it.k === 'job') { const j = it.j; return `<article class="msn">${av(j.session)}<div><p class="q">${esc(j.title)}</p><div class="meta"><span>One job, ${ago(j.created)}</span></div></div><div class="steps">${jobRow(j)}</div></article>`; }
+  const c = it.c;
+  return `<article class="msn">${av('app')}<div><p class="q">${esc(c.question)}</p><div class="meta"><span>Asked ${(c.answers || []).length || (c.models || []).length} models, ${ago(c.ts)}</span></div></div><div class="steps">${(c.answers || []).map((a, i) => stepRow(c.id + ':' + i, a.ok ? 'ok' : 'bad', a.model, '', `<span>${a.seconds ?? ''}s</span>`, a.ok ? esc(a.text) : esc(a.error))).join('') || stepRow(c.id + ':w', 'run', 'Waiting for answers', '', '', 'Each model answers on its own.')}<div class="snote"><i class="sd off"></i><span><a class="lnk" href="#ask">Compare side by side</a></span></div></div></article>`;
+}
+let catAsked = false;
+function renderMission() {
+  if (!CAT.groups.length && !catAsked) { catAsked = true; loadCatalog().then(() => view === 'mission' && renderMission()).catch(() => {}); }
+  renderCrew(); mHint();
+  const items = [
+    ...(S.squads || []).map((s) => ({ k: 'squad', ts: s.created, s })),
+    ...visibleJobs().filter((j) => !j.squad).map((j) => ({ k: 'job', ts: j.created, j })),
+    ...(S.consensus || []).map((c) => ({ k: 'ask', ts: c.ts, c })),
+  ].sort((a, b) => b.ts - a.ts).slice(0, 12);
+  const html = items.length ? '<h3 class="mst">Recent missions</h3>' + items.map(missionHtml).join('')
+    : '<div class="empty"><b>No missions yet</b>Type a task above. Missions started from a Claude chat (wingman_squad) or a terminal (wingman squad "…") show up here too.</div>';
+  const el = $('#mStream');
+  if (el.dataset.h === html) return;
+  const open = new Set($$('#mStream details[open]').map((d) => d.dataset.k));
+  el.innerHTML = html; el.dataset.h = html;
+  for (const d of $$('#mStream details')) if (open.has(d.dataset.k)) d.open = true;
+}
+function renderRecent() {
+  const items = [
+    ...(S.squads || []).map((s) => ({ t: s.title, ts: s.created, st: s.status })),
+    ...visibleJobs().filter((j) => !j.squad).map((j) => ({ t: j.title, ts: j.created, st: j.status, id: j.id })),
+  ].sort((a, b) => b.ts - a.ts).slice(0, 6);
+  const html = items.length ? items.map((i) => i.id ? `<button type="button" data-job="${esc(i.id)}"><i class="sd ${DOT(i.st)}"></i><span class="trunc">${esc(i.t)}</span></button>` : `<a href="#mission"><i class="sd ${DOT(i.st)}"></i><span class="trunc">${esc(i.t)}</span></a>`).join('') : '<span class="none">Nothing yet</span>';
+  const el = $('#recent'); if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+$('#mMode').addEventListener('click', (e) => { const b = e.target.closest('button[data-m]'); if (b) setMode(b.dataset.m); });
+$('#mCrew').addEventListener('click', (e) => { const b = e.target.closest('[data-mrole]'); if (b) pickRole(b, b.dataset.mrole); });
+$('#mForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const task = $('#mTask').value.trim(), cwd = $('#mCwd').value.trim(), btn = $('#mSend');
+  if (!task) { $('#mTask').focus(); return; }
+  if (mMode !== 'ask' && !cwd) { $('#mCwd').focus(); return toast('Give the working folder first: the full path of the project', true); }
+  if (cwd) { remember('cwd', cwd); for (const id of ['#jobCwd', '#squadCwd', '#askCwd']) if (!$(id).value) $(id).value = cwd; }
+  btn.disabled = true;
+  try {
+    if (mMode === 'squad') { const s = await api('POST', '/api/squads', { task, cwd, verify: $('#mVerify').checked, session: SESSION }); if (!S.squads.some((x) => x.id === s.id)) S.squads.unshift(s); toast(`Squad ${s.id} launched`); }
+    else if (mMode === 'job') { const w = $('#mWrite').checked; const r = await api('POST', '/api/jobs', { brief: task, kind: 'other', tier: 'auto', cwd, sandbox: w ? 'workspace-write' : 'read-only', expectChanges: w, session: SESSION }); toast(`Job ${r.id} sent to ${r.tier} (${r.model})`); }
+    else { const r = await api('POST', '/api/consensus', { question: task, models: askModels(), cwd: cwd || undefined, session: SESSION }); const i = (S.consensus ||= []).findIndex((c) => c.id === r.id); if (i >= 0) S.consensus[i] = r; else S.consensus.push(r); }
+    $('#mTask').value = ''; renderMission();
+  } catch (err) { toast(err.message, true); }
+  btn.disabled = false;
+});
+
 // ---------- command palette + keyboard ----------
 const CMDS = () => [
   ...Object.entries(VIEWS).map(([k, v]) => ({ g: '→', t: 'Go to ' + v[0], s: v[1], k: k === 'ask' ? 'G A' : 'G ' + k[0].toUpperCase(), run: () => go(k) })),
-  { g: '+', t: 'New job', s: 'hand a step to a worker', k: 'N', run: () => cmd('new-job') },
+  { g: '+', t: 'New mission', s: 'type a task, pick the crew', k: 'N', run: () => cmd('new-mission') },
+  { g: '+', t: 'New job', s: 'hand one step to a worker', k: 'Shift N', run: () => cmd('new-job') },
   { g: '+', t: 'Launch a squad', s: 'lead plans, crew builds', k: 'Shift S', run: () => { go('squads'); $('#squadForm').task.focus(); } },
   { g: '?', t: 'Ask several models', s: 'side-by-side answers', run: () => { go('ask'); $('#askForm').question.focus(); } },
   { g: '+', t: 'Connect a provider', s: 'OpenAI, DeepSeek, OpenRouter, Ollama, any OpenAI-compatible URL', run: () => { go('providers'); $('#provForm').id.focus(); } },
@@ -1143,6 +1424,7 @@ function renderPal() {
 }
 function cmd(name) {
   if (name === 'new-job') { go('jobs'); $('#jobForm').brief.focus(); }
+  else if (name === 'new-mission') { go('mission'); $('#mTask').focus(); }
   else if (name === 'keys') { showKeys(); }
   else if (name === 'close') { showDrawer(false); closePalette(); }
   else if (name === 'canary') api('POST', '/api/canary', {}).then((r) => toast('Exam queued for ' + r.queued)).catch((e) => toast(e.message, true));
@@ -1150,7 +1432,7 @@ function cmd(name) {
 function showKeys() {
   $('#dTitle').textContent = 'Keyboard shortcuts';
   const mod = IS_MAC ? '⌘' : 'Ctrl';
-  const K = [[mod + ' K', 'Search and commands'], ['N', 'New job'], ['Shift S', 'New squad'], ['/', 'Search'], ['G D', 'Deck'], ['G J', 'Jobs'], ['G S', 'Squads'], ['G A', 'Ask several'], ['G G', 'Git & GitHub'], ['G P', 'Providers'], ['G R', 'Routing'], ['G I', 'Inspector'], ['G C', 'Chats'], ['J / K', 'Next / previous strip'], ['Enter', 'Open the selected strip'], ['A / R / B', 'Approve, reject, send back (in a job)'], [mod + ' Enter', 'Send a form'], ['Esc', 'Close'], ['?', 'This list']];
+  const K = [[mod + ' K', 'Search and commands'], ['N', 'New mission'], ['Shift N', 'New job'], ['G M', 'Mission'], ['Shift S', 'New squad'], ['/', 'Search'], ['G D', 'Deck'], ['G J', 'Jobs'], ['G S', 'Squads'], ['G A', 'Ask several'], ['G G', 'Git & GitHub'], ['G P', 'Providers'], ['G R', 'Routing'], ['G I', 'Inspector'], ['G C', 'Chats'], ['J / K', 'Next / previous strip'], ['Enter', 'Open the selected strip'], ['A / R / B', 'Approve, reject, send back (in a job)'], [mod + ' Enter', 'Send a form'], ['Esc', 'Close'], ['?', 'This list']];
   $('#dBody').innerHTML = `<div class="keys">${K.map(([k, d]) => `<div><span>${d}</span><kbd>${k}</kbd></div>`).join('')}</div>
     <div><b style="display:block;margin:10px 0 6px">From a terminal</b><pre class="out">wingman status            what the crew is doing
 wingman run "brief" -w    one job, wait for it
@@ -1179,13 +1461,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if ($('#drawer').classList.contains('show')) showDrawer(false); else document.activeElement?.blur(); return; }
   if (typing || e.altKey || e.ctrlKey || e.metaKey) return;
   if (gPending && Date.now() - gPending < 1200) {
-    const map = { d: 'deck', j: 'jobs', s: 'squads', a: 'ask', g: 'git', p: 'providers', r: 'routing', i: 'inspector', c: 'chats' };
+    const map = { m: 'mission', d: 'deck', j: 'jobs', s: 'squads', a: 'ask', g: 'git', p: 'providers', r: 'routing', i: 'inspector', c: 'chats' };
     gPending = 0; if (map[e.key.toLowerCase()]) { e.preventDefault(); go(map[e.key.toLowerCase()]); } return;
   }
   if (e.key === 'g') { gPending = Date.now(); return; }
   if (e.key === '?') { e.preventDefault(); return showKeys(); }
   if (e.key === '/') { e.preventDefault(); return openPalette(); }
-  if (e.key === 'n') { e.preventDefault(); return cmd('new-job'); }
+  if (e.key === 'n') { e.preventDefault(); return cmd('new-mission'); }
+  if (e.key === 'N') { e.preventDefault(); return cmd('new-job'); }
   if (e.key === 'S') { e.preventDefault(); go('squads'); return $('#squadForm').task.focus(); }
   if ($('#drawer').classList.contains('show') && openJob && $('[data-review]')) {
     const v = { a: 'approve', r: 'reject', b: 'revise' }[e.key]; if (v) { e.preventDefault(); return review(v); }
@@ -1253,7 +1536,7 @@ $('#roleCards').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.upg) return applyUpgrade(JSON.parse(t.dataset.upg));
   const r = t.dataset.role || t.dataset.fbdel;
-  if (t.dataset.pick === 'role') openPicker(t, { title: `${ROLE_NAME[r]}: who does this work`, current: S.cfg.roles[r], onPick: (ref) => saveRoles({ roles: { ...S.cfg.roles, [r]: ref } }, (c) => `${ROLE_NAME[r]} is now ${c.roles[r]}`) });
+  if (t.dataset.pick === 'role') pickRole(t, r);
   if (t.dataset.pick === 'fallback') openPicker(t, { title: `${ROLE_NAME[r]}: add a fallback`, current: null, onPick: (ref) => saveRoles({ fallbacks: { ...S.cfg.fallbacks, [r]: [...(S.cfg.fallbacks?.[r] || []), ref] } }, (c) => c.fallbacks[r].includes(ref) ? `${ref} added after ${ROLE_NAME[r].toLowerCase()}` : `${ref} is already the ${ROLE_NAME[r].toLowerCase()} model`) });
   if (t.dataset.fbdel) { const list = [...(S.cfg.fallbacks?.[r] || [])]; const [gone] = list.splice(+t.dataset.i, 1); saveRoles({ fallbacks: { ...S.cfg.fallbacks, [r]: list } }, () => `${gone} removed`); }
 });
@@ -1325,11 +1608,12 @@ $('#repoForm').addEventListener('submit', (e) => { e.preventDefault(); remember(
 
 // ---------- start ----------
 $('#palKey').textContent = IS_MAC ? '⌘ K' : 'Ctrl K';
-for (const id of ['#jobCwd', '#squadCwd', '#askCwd']) $(id).value = remember('cwd');
+for (const id of ['#jobCwd', '#squadCwd', '#askCwd', '#mCwd']) $(id).value = remember('cwd');
+setMode(mMode);
 $('#repo').value = remember('repo') || remember('cwd');
-go(location.hash.slice(1) || 'deck', false);
+go(location.hash.slice(1) || 'mission', false);
 load().then(() => { connect(); loadChats(); loadProviders(); });
-setInterval(() => { if (view === 'deck') renderBoard(); }, 5000);
+setInterval(() => { if (view === 'deck') renderBoard(); if (view === 'mission') renderMission(); }, 5000);
 </script>
 </body>
 </html>

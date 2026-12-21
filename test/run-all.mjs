@@ -19,6 +19,7 @@ const TESTS = [
   { file: 't11-models.mjs', about: 'model picker catalogue, role checks, Claude Code worker (fake CLI)' },
   { file: 't12-discover.mjs', about: 'newest-model discovery, upgrades, auto-upgrade (fake Codex cache + gateway)' },
   { file: 't14-claude-app.mjs', about: 'Claude app and Claude Code CLI as two separate engines (find, pick, route, run)' },
+  { file: 't15-host-lead.mjs', about: '"This chat" as the lead: host markers, expired sign-in, squads and lead jobs, MCP presence' },
   { file: 't13-full-ability.mjs', about: 'workers at full ability: own effort, web search, skills, no small caps; outward features stay off' },
   { file: 't1-runner.mjs', about: 'Codex runner', live: true },
   { file: 't2-broker.mjs', about: 'broker with real Codex jobs', live: true },

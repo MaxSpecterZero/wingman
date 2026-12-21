@@ -1,10 +1,20 @@
 // Wingman MCP server (stdio). Gives Claude tools to delegate steps to worker models (Codex or any OpenAI-compatible API) via the local broker.
 import { VERSION, KINDS } from './config.mjs';
-import { cfg, BASE as B, api as call0 } from './client.mjs';
+import { cfg, BASE as B, api as call0, token } from './client.mjs';
+import { hostInfo } from './host.mjs';
 
 const SESSION = process.env.CLAUDE_CODE_SESSION_ID || process.env.CLAUDE_SESSION_ID || 'unknown';
 const DASH = `${B}/?session=${SESSION}`;
 const api = (method, p, body, timeoutMs = 30000) => call0(method, p, body, { timeoutMs, session: SESSION });
+
+// Tell a running broker that this Claude chat is here (and whether the Claude app or a terminal started it), so the app
+// can show the chat as the signed-in lead. Only harmless markers (host.mjs); never starts the broker, never opts the chat in.
+const HOST = hostInfo();
+async function beacon() {
+  if (!HOST) return;
+  try { await fetch(B + '/api/host', { method: 'POST', headers: { 'content-type': 'application/json', 'x-wingman-token': token() }, body: JSON.stringify({ session: SESSION, host: HOST }), signal: AbortSignal.timeout(1500) }); } catch { /* broker not running: fine */ }
+}
+setInterval(beacon, 3 * 60e3).unref();
 
 const TOOLS = [
   {
@@ -28,7 +38,7 @@ Wing Inspector: every job gets automatic checks (did it finish, claimed vs actua
       properties: {
         brief: { type: 'string', description: 'Self-contained task for the worker.' },
         kind: { type: 'string', enum: KINDS, description: 'Task shape, used for routing and the per-model scorecard.' },
-        tier: { type: 'string', enum: ['auto', 'lead', 'mid', 'light', 'luna', 'terra', 'sol', 'astra'], default: 'auto', description: 'Role (lead/mid/light/auto) or a legacy Codex tier.' },
+        tier: { type: 'string', enum: ['auto', 'lead', 'mid', 'light', 'luna', 'terra', 'sol', 'astra'], default: 'auto', description: 'Role (lead/mid/light/auto) or a legacy Codex tier. When the Lead role is "This chat", lead jobs go to the lead fallbacks; with none ready, keep the step yourself.' },
         model: { type: 'string', description: 'Optional exact model ref "<provider>:<model>"; overrides tier.' },
         cwd: { type: 'string', description: 'Absolute working folder for the worker.' },
         sandbox: { type: 'string', enum: ['read-only', 'workspace-write'], default: 'read-only' },
@@ -74,7 +84,8 @@ Wing Inspector: every job gets automatic checks (did it finish, claimed vs actua
     name: 'wingman_squad',
     description: `OPTIONAL (Wingman on only). Run a multi-part task as a SQUAD: the strongest model does the important work and cheaper ones do the rest (architect → editors).
 Either give "task" (the lead model studies the code and splits it into subtasks marked high/mid/low importance), or give "subtasks" yourself, each with importance high (→ lead role), mid (→ mid role) or low (→ light role).
-lead: "claude" keeps every HIGH-importance subtask for you (returned as for_you) and only hands out mid/low ones; "model" (default) gives high ones to the lead role's model.
+When the Lead role is "This chat" (host:chat, see wingman_status roles.lead), YOU are the lead: give "subtasks" (a "task" alone is refused), HIGH-importance parts come back to you as for_you, and with verify:true the final check is yours too.
+lead: "claude" keeps every HIGH-importance subtask for you (returned as for_you) and only hands out mid/low ones; "model" gives high ones to the lead role's model (or its fallbacks when the lead is this chat).
 Read-only subtasks run in parallel; subtasks that write share the folder and run one at a time (or set isolate on a git repo). verify:true makes the lead check the combined result at the end.
 Returns a squad id at once: wingman_wait {squad} for the results, then wingman_review EVERY job.`,
     inputSchema: {
@@ -85,7 +96,7 @@ Returns a squad id at once: wingman_wait {squad} for the results, then wingman_r
         subtasks: { type: 'array', items: { type: 'object', required: ['title', 'brief', 'importance'], properties: {
           title: { type: 'string' }, brief: { type: 'string', description: 'Self-contained brief for this part.' }, importance: { type: 'string', enum: ['high', 'mid', 'low'] },
           kind: { type: 'string', enum: KINDS }, write: { type: 'boolean' }, check_cmd: { type: 'string' }, expect_changes: { type: 'boolean' }, isolate: { type: 'boolean' } } } },
-        lead: { type: 'string', enum: ['model', 'claude'] }, verify: { type: 'boolean' }, isolate: { type: 'boolean', description: 'Default isolate for writing subtasks (git repos).' },
+        lead: { type: 'string', enum: ['model', 'claude'], description: 'Who does the high-importance parts. Default: you when the Lead role is "This chat", else the lead model.' }, verify: { type: 'boolean' }, isolate: { type: 'boolean', description: 'Default isolate for writing subtasks (git repos).' },
       },
     },
   },
@@ -132,7 +143,7 @@ async function call(name, a) {
       let bridge = null; try { bridge = await api('GET', '/api/bridge'); } catch { /* older broker */ }
       return {
         bridge: bridge && { route: bridge.route === 'app' ? 'Codex app-server: every Codex job is a thread in the Codex app' : 'plain codex exec (hidden from the Codex app)', engine: bridge.version, login: bridge.login, chatgpt_app_open: bridge.appOpen, error: bridge.error },
-        dashboard: DASH, roles: s.cfg.roles, fallbacks: s.cfg.fallbacks, routing: s.cfg.routing, squad_lead: s.cfg.squadLead,
+        dashboard: DASH, lead_is_you: /^host(:|$)/.test(s.cfg.roles?.lead || ''), roles: s.cfg.roles, fallbacks: s.cfg.fallbacks, routing: s.cfg.routing, squad_lead: s.cfg.squadLead,
         providers_ready: s.providers.filter((p) => p.enabled && p.hasKey).map((p) => p.id),
         credits_today_est: +s.creditsToday.toFixed(3), daily_credit_cap: s.cfg.dailyCreditCap, usd_today_est: +(s.usdToday || 0).toFixed(4), daily_usd_cap: s.cfg.dailyUsdCap, running: s.running, queued: s.queued, paused: s.paused,
         scorecard: s.card.rows.map((r) => ({ model: r.model, kind: r.kind, status: r.status, reviewed: r.reviewed, first_try: r.firstTryRate == null ? null : +(r.firstTryRate * 100).toFixed(0) + '%', avg_score: r.avgScore == null ? null : +r.avgScore.toFixed(2) })),
@@ -166,6 +177,7 @@ async function handle(line) {
   const { id, method, params } = msg;
   if (id === undefined) return; // notification
   try {
+    if (method === 'initialize') { beacon(); }
     if (method === 'initialize') return write({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'wingman', version: VERSION }, instructions: 'Wingman is OPTIONAL and OFF unless the user asks for it in this chat ("use wingman", "wingman on", "use the wings"). Do not call these tools on your own initiative. When the user switches it on: load the wingman skill, then delegate suitable steps (wingman_delegate → wingman_wait → wingman_review). Every finished job must be reviewed. "wingman off" stops it for the chat.' } });
     if (method === 'ping') return write({ jsonrpc: '2.0', id, result: {} });
     if (method === 'tools/list') return write({ jsonrpc: '2.0', id, result: { tools: TOOLS } });

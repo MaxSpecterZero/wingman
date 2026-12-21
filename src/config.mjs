@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '2.3.0';
+export const VERSION = '2.4.0';
 export const DATA_DIR = process.env.WINGMAN_DATA || path.join(os.homedir(), '.wingman');
 export const NODE_EXE = process.execPath;
 export const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
